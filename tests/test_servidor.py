@@ -348,7 +348,7 @@ def test_tres_subidas_por_ip_como_maximo(tmp_path, web):
         for h in hilos:
             h.join(10)
         assert r.status_code == 429
-        assert "demasiados archivos" in r.json()["error"]
+        assert "varios análisis en curso" in r.json()["error"]
         assert subir(c).status_code == 200      # el contador se libera al terminar
 
 
@@ -410,3 +410,59 @@ def test_415_barato_devuelve_cuota(tmp_path, web):
     c = TestClient(app)
     assert subir(c).status_code == 415
     assert subir(c).status_code == 415
+
+
+def test_connection_close_en_la_ruta_de_analisis(tmp_path, web):
+    app, an, _ = hacer(tmp_path, web, por_hora=1)
+    c = TestClient(app)
+    assert subir(c).headers["connection"] == "close"                        # éxito
+    assert subir(c).headers["connection"] == "close"                        # 429
+    assert subir(c, b"0" * (MAX_BYTES + 1024)).headers["connection"] == "close"   # 413
+    assert subir(c, b"0" * (21 * 1024 * 1024)).headers["connection"] == "close"   # 413 temprano
+    assert c.post("/api/analizar", data={"x": "1"}).headers["connection"] == "close"  # 400
+    assert "connection" not in c.get("/").headers
+
+
+def _scope(longitud=None):
+    h = [(b"content-type", b"multipart/form-data; boundary=B")]
+    if longitud is not None:
+        h.append((b"content-length", str(longitud).encode()))
+    return {"type": "http", "method": "POST", "path": "/api/analizar", "headers": h,
+            "client": ("1.2.3.4", 1), "query_string": b"", "http_version": "1.1",
+            "scheme": "http", "server": ("t", 80), "root_path": ""}
+
+
+def _correr(app, scope, pausa):
+    import asyncio
+    mensajes = []
+
+    async def main():
+        paso = 0
+
+        async def receive():
+            nonlocal paso
+            paso += 1
+            if paso == 1:
+                return {"type": "http.request", "body": b"--B\r\n", "more_body": True}
+            await asyncio.sleep(pausa)
+            return {"type": "http.request", "body": b"--B--\r\n", "more_body": False}
+
+        async def send(m):
+            mensajes.append(m)
+
+        await app(scope, receive, send)
+
+    asyncio.run(main())
+    return mensajes
+
+
+def test_plazo_crece_con_el_tamano_declarado(tmp_path, web):
+    app, _, _ = hacer(tmp_path, web, plazo_cuerpo_s=0.3)
+    # 131072 B / 65536 B/s = 2 s: una pausa de 0.8 s no es un corte
+    assert _correr(app, _scope(131072), 0.8)[0]["status"] != 408
+
+
+def test_plazo_sin_longitud_declarada_no_crece(tmp_path, web):
+    app, _, _ = hacer(tmp_path, web, plazo_cuerpo_s=0.3)
+    msgs = _correr(app, _scope(None), 0.8)
+    assert msgs[0]["status"] == 408

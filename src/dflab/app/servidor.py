@@ -34,6 +34,8 @@ TROZO = 1024 * 1024
 VENTANA_S = 3600
 PURGA_S = 60
 PLAZO_CUERPO_S = 60
+PLAZO_MAX_S = 600
+VELOCIDAD_MIN_BPS = 65_536
 SIMULTANEAS_POR_IP = 3
 MAX_IPS = 10_000
 MAX_CAMPO = 1024 * 1024
@@ -53,7 +55,7 @@ ERR_COLA = "Hay muchas personas usando el detector; intente en un minuto"
 ERR_LIMITE = "Llegó al máximo de análisis permitidos por hora. Intente de nuevo más tarde."
 ERR_FORMULARIO = "No se recibió ningún archivo. Elija uno e intente de nuevo."
 ERR_LENTO = "La subida tardó demasiado. Intente de nuevo con una conexión más estable."
-ERR_SIMULTANEAS = "Tiene demasiados archivos subiéndose a la vez. Espere a que terminen."
+ERR_SIMULTANEAS = "Hay varios análisis en curso desde su conexión. Espere a que terminen e intente de nuevo."
 MENSAJES_HTTP = {404: "No se encontró lo que busca.", 405: "Esa acción no está permitida aquí."}
 
 
@@ -87,12 +89,16 @@ class _Proteccion:
                 return          # el error ya salió (o saldrá): se descarta lo que el framework intente
             if msg["type"] == "http.response.start":
                 iniciada = True
-                msg = {**msg, "headers": [*msg.get("headers", []), *ENCABEZADOS.items()]}
+                extra = [(b"connection", b"close")] if analisis else []
+                msg = {**msg, "headers": [*msg.get("headers", []), *ENCABEZADOS.items(), *extra]}
             await send(msg)
 
         entrada = receive
         ip = None
-        if scope["method"] == "POST" and scope["path"] == "/api/analizar":
+        # En esta ruta toda respuesta cierra la conexión: una rechazada no debe ocupar
+        # un cupo de uvicorn quedando abierta mientras el cliente sigue enviando.
+        analisis = scope["method"] == "POST" and scope["path"] == "/api/analizar"
+        if analisis:
             limite = MAX_BYTES + MARGEN_MULTIPART
             declarado = dict(scope["headers"]).get(b"content-length", b"")
             if declarado.isdigit() and int(declarado) > limite:
@@ -102,7 +108,10 @@ class _Proteccion:
                 return await _error(429, ERR_SIMULTANEAS)(scope, receive, enviar)
             self.en_vuelo[ip] = self.en_vuelo.get(ip, 0) + 1
             recibido = 0
-            fin = time.monotonic() + self.plazo
+            plazo = self.plazo
+            if declarado.isdigit():     # subida lenta pero legítima: plazo según el tamaño declarado
+                plazo = max(plazo, min(int(declarado) / VELOCIDAD_MIN_BPS, PLAZO_MAX_S))
+            fin = time.monotonic() + plazo
             completo = False
 
             async def entrada():    # cuenta lo leído aunque no venga Content-Length
@@ -234,8 +243,12 @@ def crear_app(analizador, web_dir: Path = Path("web/app"), por_hora: int = 10,
             exc.status_code, ERR_FORMULARIO if exc.status_code == 400 else ERR_GENERICO))
 
     @app.exception_handler(Exception)
-    async def _inesperado(request, exc):
-        return _error(500, ERR_GENERICO)
+    async def _inesperado(request, exc):    # lo atiende un middleware externo al nuestro
+        r = _error(500, ERR_GENERICO)
+        r.headers["connection"] = "close"
+        for k, v in ENCABEZADOS.items():
+            r.headers[k.decode()] = v.decode()
+        return r
 
     @app.post("/api/analizar")
     async def analizar(request: Request):
