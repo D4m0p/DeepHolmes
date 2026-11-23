@@ -68,23 +68,33 @@ def _acierto(pred: np.ndarray, ok: np.ndarray, w: np.ndarray) -> float | None:
     return float(w[pred & ok].sum() / den) if den > 0 else None
 
 
-def _ic_inferior(pred: np.ndarray, ok: np.ndarray, labels: np.ndarray) -> float:
-    """Límite inferior del IC95 (bootstrap, semilla 0, clases reponderadas)."""
+def _ic_inferior(pred: np.ndarray, ok: np.ndarray, labels: np.ndarray,
+                 groups: np.ndarray) -> float:
+    """Límite inferior del IC95: bootstrap por grupo (archivo), semilla 0.
+
+    Cada archivo aparece una vez por canal, así que se remuestrean archivos
+    completos; las clases se reponderan al 50/50 en cada remuestreo.
+    """
     rng = np.random.default_rng(0)
-    n = len(labels)
+    _, g = np.unique(groups, return_inverse=True)
+    ng = int(g.max()) + 1
+    uno = labels == 1
+    def suma(mask):
+        return np.bincount(g, weights=mask.astype(float), minlength=ng)
+    # por grupo: filas de cada clase, aciertos y predichos de cada clase
+    agg = np.stack([suma(uno), suma(~uno), suma(pred & ok & uno), suma(pred & ok & ~uno),
+                    suma(pred & uno), suma(pred & ~uno)], axis=1)
     vals = []
     for _ in range(0, N_BOOT, 100):
-        idx = rng.integers(0, n, size=(100, n))
-        lab = labels[idx]
-        n1 = lab.sum(axis=1, keepdims=True)
-        w = np.where(lab == 1, 0.5 / np.maximum(n1, 1), 0.5 / np.maximum(n - n1, 1))
-        den = (w * pred[idx]).sum(axis=1)
-        num = (w * (pred & ok)[idx]).sum(axis=1)
+        t = agg[rng.integers(0, ng, size=(100, ng))].sum(axis=1)
+        w1, w0 = 0.5 / np.maximum(t[:, 0], 1), 0.5 / np.maximum(t[:, 1], 1)
+        den = w1 * t[:, 4] + w0 * t[:, 5]
+        num = w1 * t[:, 2] + w0 * t[:, 3]
         vals.append(np.where(den > 0, num / np.where(den > 0, den, 1), 0.0))
     return float(np.percentile(np.concatenate(vals), 2.5))
 
 
-def _cumple(pred, ok, labels, channels, w, ic: bool) -> bool:
+def _cumple(pred, ok, labels, channels, w, groups, ic: bool = True) -> bool:
     if pred.sum() < MIN_CASOS:
         return False
     a = _acierto(pred, ok, w)
@@ -94,40 +104,84 @@ def _cumple(pred, ok, labels, channels, w, ic: bool) -> bool:
         pc = pred & (channels == c)
         if pc.sum() >= MIN_CASOS and _acierto(pc, ok, w) < PUNTUAL_CANAL:
             return False
-    return _ic_inferior(pred, ok, labels) >= IC_MIN if ic else True
+    return _ic_inferior(pred, ok, labels, groups) >= IC_MIN if ic else True
 
 
-def evaluate(p1, p2, labels, channels, low, high) -> dict:
-    """Aciertos por veredicto y abstención (todo con clases al 50/50)."""
+def _veredictos(p1, p2, low, high) -> tuple[np.ndarray, np.ndarray]:
+    """Máscaras (generado, real) iguales a `decide`: generado gana en m >= high."""
     p1, p2 = np.asarray(p1, dtype=float), np.asarray(p2, dtype=float)
-    labels = np.asarray(labels).astype(int)
-    w = _pesos(labels)
     m = (p1 + p2) / 2
     libre = ~_desacuerdo(p1, p2)
     gen = libre & (m >= high) if high is not None else np.zeros(len(m), bool)
     real = libre & (m <= low) if low is not None else np.zeros(len(m), bool)
+    return gen, real & ~gen
+
+
+def cumple_umbral(p1, p2, labels, channels, groups, veredicto: str, t: float) -> bool:
+    """Criterio completo para un veredicto con el umbral `t` sobre estos datos."""
+    labels = np.asarray(labels).astype(int)
+    if veredicto == "generado":
+        pred, _ = _veredictos(p1, p2, None, t)
+    else:
+        _, pred = _veredictos(p1, p2, t, None)
+    ok = labels == (1 if veredicto == "generado" else 0)
+    return _cumple(pred, ok, labels, np.asarray(channels), _pesos(labels),
+                   np.asarray(groups))
+
+
+def evaluate(p1, p2, labels, channels, low, high) -> dict:
+    """Aciertos y abstención: al 50/50 y sin ponderar (proporción real)."""
+    labels = np.asarray(labels).astype(int)
+    w = _pesos(labels)
+    u = np.ones(len(labels))
+    gen, real = _veredictos(p1, p2, low, high)
+    def ac(pred, ok, pesos, activo):
+        return _acierto(pred, ok, pesos) if activo else None
     return {
-        "acierto_real": _acierto(real, labels == 0, w) if low is not None else None,
-        "acierto_generado": _acierto(gen, labels == 1, w) if high is not None else None,
-        "abstencion": float(w[~(gen | real)].sum()),
+        "acierto_real": ac(real, labels == 0, w, low is not None),
+        "acierto_generado": ac(gen, labels == 1, w, high is not None),
+        "acierto_real_sin_ponderar": ac(real, labels == 0, u, low is not None),
+        "acierto_generado_sin_ponderar": ac(gen, labels == 1, u, high is not None),
+        "abstencion": float((~(gen | real)).mean()),
+        "abstencion_50_50": float(w[~(gen | real)].sum()),
     }
 
 
-def search_thresholds(p1, p2, labels, channels) -> dict:
-    """Menor abstención que cumple el criterio; `None` si no hay umbral."""
-    p1, p2 = np.asarray(p1, dtype=float), np.asarray(p2, dtype=float)
+def por_canal(p1, p2, labels, channels, low, high) -> dict:
     labels = np.asarray(labels).astype(int)
     channels = np.asarray(channels)
-    w = _pesos(labels)
-    m = (p1 + p2) / 2
-    libre = ~_desacuerdo(p1, p2)
+    p1, p2 = np.asarray(p1, dtype=float), np.asarray(p2, dtype=float)
+    out = {}
+    for c in np.unique(channels):
+        s = channels == c
+        gen, real = _veredictos(p1[s], p2[s], low, high)
+        lab = labels[s]
+        w = _pesos(labels)[s]
+        out[str(c)] = {
+            "acierto_real": _acierto(real, lab == 0, w) if low is not None else None,
+            "acierto_generado": _acierto(gen, lab == 1, w) if high is not None else None,
+            "n_real": int(real.sum()), "n_generado": int(gen.sum()),
+            "abstencion": float((~(gen | real)).mean()),
+        }
+    return out
+
+
+def search_thresholds(p1, p2, labels, channels, groups=None) -> dict:
+    """Menor abstención que cumple el criterio; `None` si no hay umbral.
+
+    `groups` identifica el archivo de cada fila (para el bootstrap por archivo);
+    sin él, cada fila es su propio grupo.
+    """
+    labels = np.asarray(labels).astype(int)
+    if groups is None:
+        groups = np.arange(len(labels))
     high = low = None
     for t in GRILLA[GRILLA >= 0.5]:           # más bajo primero = menos abstención
-        if _cumple(libre & (m >= t), labels == 1, labels, channels, w, True):
+        if cumple_umbral(p1, p2, labels, channels, groups, "generado", float(t)):
             high = float(t)
             break
     for t in GRILLA[GRILLA <= 0.5][::-1]:     # más alto primero
-        if _cumple(libre & (m <= t), labels == 0, labels, channels, w, True):
+        if cumple_umbral(p1, p2, labels, channels, groups, "real", float(t)):
             low = float(t)
             break
     return {"low": low, "high": high, **evaluate(p1, p2, labels, channels, low, high)}
@@ -147,8 +201,8 @@ def _voz() -> pd.DataFrame:
         cols = ["channel", "filename"]
         m = a.merge(b, on=cols, suffixes=("_1", "_2"))
         m = m.rename(columns={"label_1": "label", "split_1": "split"})
-        m["dataset"] = dataset
-        partes.append(m[cols + ["dataset", "label", "split", "fake_score_1", "fake_score_2"]])
+        m["grupo"] = dataset + "|" + m["filename"]
+        partes.append(m[cols + ["grupo", "label", "split", "fake_score_1", "fake_score_2"]])
     return pd.concat(partes, ignore_index=True)
 
 
@@ -162,26 +216,44 @@ def _imagen(corpus: str) -> pd.DataFrame:
     base = m["filename"].str.rsplit("/", n=1).str[-1]
     crc = base.map(lambda s: zlib.crc32(s.encode()))
     m["split"] = np.where(crc % 2 == 0, "cal", "test")
-    return m[["channel", "filename", "label", "split", "fake_score_1", "fake_score_2"]]
+    m["grupo"] = base
+    return m[["channel", "filename", "grupo", "label", "split", "fake_score_1", "fake_score_2"]]
 
 
-def _pista(df: pd.DataFrame, nombres: tuple[str, str]) -> tuple[dict, dict, pd.DataFrame]:
+def aplicar_gate(p1, p2, labels, channels, groups, low, high) -> tuple[dict, dict]:
+    """Exige el criterio completo en `test`; si falla, el veredicto se apaga."""
+    thr = {"low": low, "high": high}
+    desactivado = {}
+    for k, v in (("low", "real"), ("high", "generado")):
+        if thr[k] is None:
+            desactivado[k] = "no cumple en cal"
+        elif not cumple_umbral(p1, p2, labels, channels, groups, v, thr[k]):
+            desactivado[k] = "no cumple en test"
+            thr[k] = None
+    return thr, desactivado
+
+
+def _pista(df: pd.DataFrame, nombres: tuple[str, str]) -> tuple[dict, dict]:
     cal, test = df[df.split == "cal"], df[df.split == "test"]
     ab = [fit_platt(cal[f"fake_score_{i}"].to_numpy(), cal.label.to_numpy()) for i in (1, 2)]
     def probs(d):
         return (platt(d.fake_score_1.to_numpy(), ab[0]), platt(d.fake_score_2.to_numpy(), ab[1]))
-    pc = probs(cal)
-    r = search_thresholds(*pc, cal.label.to_numpy(), cal.channel.to_numpy())
+    r = search_thresholds(*probs(cal), cal.label.to_numpy(), cal.channel.to_numpy(),
+                          cal.grupo.to_numpy())
     pt = probs(test)
-    t = evaluate(*pt, test.label.to_numpy(), test.channel.to_numpy(), r["low"], r["high"])
+    args = (test.label.to_numpy(), test.channel.to_numpy())
+    thr, desactivado = aplicar_gate(*pt, *args, test.grupo.to_numpy(), r["low"], r["high"])
+    t = evaluate(*pt, *args, thr["low"], thr["high"])
     out = {"platt": {n: list(x) for n, x in zip(nombres, ab)},
-           "low": r["low"], "high": r["high"], **t, "n_test": int(len(test))}
-    return out, {"ab": ab, "low": r["low"], "high": r["high"]}, df
+           "low": thr["low"], "high": thr["high"], **t, "n_test": int(len(test)),
+           "desactivado": desactivado,
+           "por_canal": por_canal(*pt, *args, thr["low"], thr["high"])}
+    return out, {"ab": ab, "low": thr["low"], "high": thr["high"]}
 
 
 def calibrar() -> dict:
-    voz, _, _ = _pista(_voz(), ("aasist", "w2v2-aasist"))
-    imagen, modelo, _ = _pista(_imagen("commfor"), ("commfor384", "commfor_frontier"))
+    voz, _ = _pista(_voz(), ("aasist", "w2v2-aasist"))
+    imagen, modelo = _pista(_imagen("commfor"), ("commfor384", "commfor_frontier"))
     mod = _imagen("modern")
     mod = mod[(mod.label == 1) | (mod.split == "test")]   # sin reales vistas en cal
     p = [platt(mod[f"fake_score_{i}"].to_numpy(), modelo["ab"][i - 1]) for i in (1, 2)]
@@ -199,7 +271,10 @@ def resumen(cfg: dict) -> str:
         lineas.append(f"{pista}: low={f(d['low'])} high={f(d['high'])} "
                       f"veredictos activos: {', '.join(act) or 'ninguno'}")
         lineas.append(f"  test (n={d['n_test']}): acierto_real={f(d['acierto_real'])} "
-                      f"acierto_generado={f(d['acierto_generado'])} abstencion={f(d['abstencion'])}")
+                      f"acierto_generado={f(d['acierto_generado'])} abstencion={f(d['abstencion'])} "
+                      f"(50/50: {f(d['abstencion_50_50'])})")
+        if d["desactivado"]:
+            lineas.append(f"  desactivado: {d['desactivado']}")
         if "comprobacion_modern" in d:
             c = d["comprobacion_modern"]
             lineas.append(f"  modern: acierto_real={f(c['acierto_real'])} "

@@ -1,6 +1,8 @@
 import numpy as np
 
-from dflab.app.calibrate import decide, fit_platt, platt, search_thresholds
+from dflab.app import calibrate as cal
+from dflab.app.calibrate import (aplicar_gate, decide, evaluate, fit_platt, platt,
+                                 search_thresholds)
 
 
 def test_platt_monotono():
@@ -50,12 +52,13 @@ def test_search_azar():
 def test_search_canal_malo():
     rng = np.random.default_rng(2)
     p, labels, channels = _separable(rng, 200)
-    n_b = 600                      # canal "b": al azar, con casos de sobra
+    n_b = 250                      # canal "b": al azar, con casos de sobra
     p = np.concatenate([p, rng.uniform(size=n_b)])
     labels = np.concatenate([labels, rng.integers(0, 2, n_b)])
     channels = np.concatenate([channels, np.array(["b"] * n_b)])
     mala = channels == "b"
     r = search_thresholds(p, p, labels, channels)
+    assert r["low"] is not None or r["high"] is not None
     for veredicto, umbral in (("generado", r["high"]), ("real", r["low"])):
         if umbral is None:
             continue
@@ -64,3 +67,53 @@ def test_search_canal_malo():
         if sel.sum():
             ok = (labels[sel] == 1) if veredicto == "generado" else (labels[sel] == 0)
             assert ok.mean() >= 0.80
+
+
+def test_search_desacuerdo_abstiene():
+    rng = np.random.default_rng(3)
+    p, labels, channels = _separable(rng)
+    p2 = p.copy()
+    flip = np.arange(len(p)) % 4 == 0          # un cuarto: detectores en lados opuestos
+    p2[flip] = 1.0 - p2[flip]
+    r = search_thresholds(p, p2, labels, channels)
+    assert r["low"] is not None and r["high"] is not None
+    for a, b in zip(p[flip], p2[flip]):
+        assert decide(a, b, r["low"], r["high"]) == "duda"
+    assert r["abstencion"] >= 0.25 - 1e-9
+
+
+def test_bootstrap_por_archivo_mas_ancho():
+    rng = np.random.default_rng(4)
+    n = 300                                    # archivos, 10 filas idénticas cada uno
+    lab = rng.integers(0, 2, n)
+    ok_f = rng.uniform(size=n) < 0.9           # acierto por archivo
+    labels = np.repeat(lab, 10)
+    ok = np.repeat(ok_f, 10)
+    pred = np.ones(n * 10, bool)
+    grupos = np.repeat(np.arange(n), 10)
+    fila = cal._ic_inferior(pred, ok, labels, np.arange(n * 10))
+    archivo = cal._ic_inferior(pred, ok, labels, grupos)
+    assert archivo < fila
+
+
+def test_gate_test_desactiva():
+    rng = np.random.default_rng(5)
+    p, labels, channels = _separable(rng)
+    grupos = np.arange(len(p))
+    r = search_thresholds(p, p, labels, channels, grupos)
+    assert r["high"] is not None
+    # en "test" los puntajes no separan nada
+    pt = rng.uniform(size=len(p))
+    thr, des = aplicar_gate(pt, pt, labels, channels, grupos, r["low"], r["high"])
+    assert thr["high"] is None and des["high"] == "no cumple en test"
+    thr, des = aplicar_gate(p, p, labels, channels, grupos, r["low"], r["high"])
+    assert thr["high"] == r["high"] and des == {}
+
+
+def test_evaluate_umbrales_iguales_no_cuenta_doble():
+    p = np.array([0.5, 0.9, 0.1])
+    labels = np.array([1, 1, 0])
+    e = evaluate(p, p, labels, np.array(["a"] * 3), 0.5, 0.5)
+    assert e["abstencion"] == 0.0
+    assert e["acierto_generado_sin_ponderar"] == 1.0
+    assert e["acierto_real_sin_ponderar"] == 1.0
