@@ -233,3 +233,73 @@ def test_estaticos_y_cabeceras(tmp_path, web):
 def test_sin_web_dir(tmp_path):
     app, _, _ = hacer(tmp_path, tmp_path / "no-existe")
     assert TestClient(app).get("/").status_code == 404
+
+
+def test_429_sin_leer_el_cuerpo(tmp_path, web, monkeypatch):
+    from starlette.requests import Request
+    app, an, _ = hacer(tmp_path, web, por_hora=1)
+    c = TestClient(app)
+    assert subir(c).status_code == 200
+    llamadas = []
+    original = Request.form
+
+    async def espia(self, *a, **k):
+        llamadas.append(1)
+        return await original(self, *a, **k)
+
+    monkeypatch.setattr(Request, "form", espia)
+    assert subir(c).status_code == 429
+    assert llamadas == []
+
+
+def test_xff_varias_lineas(tmp_path, web, monkeypatch):
+    monkeypatch.setenv("DFLAB_PROXIES_CONFIABLES", "1")
+    app, _, _ = hacer(tmp_path, web, por_hora=1)
+    c = TestClient(app)
+    h1 = [("X-Forwarded-For", "9.9.9.9"), ("X-Forwarded-For", "7.7.7.7")]
+    h2 = [("X-Forwarded-For", "8.8.8.8"), ("X-Forwarded-For", "7.7.7.7")]
+    assert subir(c, headers=h1).status_code == 200
+    assert subir(c, headers=h2).status_code == 429
+
+
+def test_ipv6_mismo_64_comparte_cuota(tmp_path, web, monkeypatch):
+    monkeypatch.setenv("DFLAB_PROXIES_CONFIABLES", "1")
+    app, _, _ = hacer(tmp_path, web, por_hora=1)
+    c = TestClient(app)
+    assert subir(c, headers={"X-Forwarded-For": "2001:db8:1:2::1"}).status_code == 200
+    assert subir(c, headers={"X-Forwarded-For": "2001:db8:1:2:ffff::9"}).status_code == 429
+    assert subir(c, headers={"X-Forwarded-For": "2001:db8:1:3::1"}).status_code == 200
+
+
+def test_tope_de_ips(tmp_path, web, monkeypatch):
+    import dflab.app.servidor as s
+    monkeypatch.setattr(s, "MAX_IPS", 5)
+    monkeypatch.setenv("DFLAB_PROXIES_CONFIABLES", "1")
+    app, _, _ = hacer(tmp_path, web, por_hora=100)
+    c = TestClient(app)
+    for i in range(12):
+        subir(c, headers={"X-Forwarded-For": f"10.0.0.{i}"})
+    assert len(app.state.visitas) == 5
+    assert "10.0.0.11" in app.state.visitas and "10.0.0.0" not in app.state.visitas
+
+
+def test_no_consume_cuota_en_413_y_415(tmp_path, web):
+    an = Falso(fallo=ArchivoNoSoportado("no"))
+    app, _, _ = hacer(tmp_path, web, an, por_hora=1)
+    c = TestClient(app)
+    assert subir(c, b"0" * (MAX_BYTES + 1024)).status_code == 413
+    assert subir(c).status_code == 415
+    assert subir(c).status_code == 415      # la cuota sigue intacta
+    an.fallo = None
+    assert subir(c).status_code == 200
+
+
+def test_errores_en_espanol(tmp_path, web):
+    app, _, _ = hacer(tmp_path, web)
+    c = TestClient(app)
+    for r in (c.get("/nada"), c.get("/api/analizar"), c.post("/api/analizar", data={"x": "1"}),
+              c.post("/api/analizar", content=b"basura",
+                     headers={"content-type": "multipart/form-data; boundary=B"})):
+        assert list(r.json()) == ["error"], r.text
+        assert "detail" not in r.text.lower() and "boundary" not in r.text.lower()
+    assert c.post("/api/analizar", data={"x": "1"}).status_code == 400

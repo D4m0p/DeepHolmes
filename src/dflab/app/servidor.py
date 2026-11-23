@@ -6,18 +6,21 @@ no se registra el nombre ni la IP, y al cliente nunca le llega el texto de una e
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
 import os
 import tempfile
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from pathlib import Path
 
-from fastapi import FastAPI, Request, UploadFile
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile as StarletteUploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from dflab.app.inspeccion import ArchivoNoSoportado
 
@@ -27,6 +30,9 @@ MAX_BYTES = 20 * 1024 * 1024
 MARGEN_MULTIPART = 64 * 1024
 TROZO = 1024 * 1024
 VENTANA_S = 3600
+PURGA_S = 60
+MAX_IPS = 10_000
+MAX_CAMPO = 1024 * 1024
 
 ENCABEZADOS = {
     b"x-content-type-options": b"nosniff",
@@ -34,14 +40,15 @@ ENCABEZADOS = {
     b"content-security-policy": (
         b"default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
         b"font-src https://fonts.gstatic.com; img-src 'self' data: blob:; "
-        b"connect-src 'self'; frame-ancestors 'none'"),
+        b"connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"),
 }
 
 ERR_GENERICO = "Ocurrió un problema al analizar el archivo. Intente de nuevo más tarde."
-ERR_GRANDE = "El archivo supera el máximo de 20 MB."
+ERR_GRANDE = "El archivo supera el máximo de 20 MB. Elija uno más pequeño."
 ERR_COLA = "Hay muchas personas usando el detector; intente en un minuto"
-ERR_LIMITE = "Se alcanzó el límite de análisis por hora. Intente de nuevo más tarde."
-ERR_FORMULARIO = "No se recibió un archivo válido."
+ERR_LIMITE = "Llegó al máximo de análisis permitidos por hora. Intente de nuevo más tarde."
+ERR_FORMULARIO = "No se recibió ningún archivo. Elija uno e intente de nuevo."
+MENSAJES_HTTP = {404: "No se encontró lo que busca.", 405: "Esa acción no está permitida aquí."}
 
 
 class _Excedido(Exception):
@@ -105,6 +112,17 @@ def _tamano(n: int) -> str:
     return "<1MB" if mb < 1 else "1-5MB" if mb < 5 else "5-20MB"
 
 
+def _normalizar(ip: str) -> str:
+    """IPv6 se agrupa por /64: un solo usuario controla todo ese rango."""
+    try:
+        dir_ = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if dir_.version == 6:
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return ip
+
+
 def _ip(request: Request) -> str:
     """Solo se confía en X-Forwarded-For si se declara cuántos proxies propios hay delante.
 
@@ -116,43 +134,82 @@ def _ip(request: Request) -> str:
     except ValueError:
         n = 0
     if n >= 1:
-        partes = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+        crudo = ",".join(request.headers.getlist("x-forwarded-for"))
+        partes = [p.strip() for p in crudo.split(",") if p.strip()]
         if len(partes) >= n:
-            return partes[-n]
-    return request.client.host if request.client else "desconocido"
+            return _normalizar(partes[-n])
+    return _normalizar(request.client.host if request.client else "desconocido")
 
 
 def crear_app(analizador, web_dir: Path = Path("web/app"), por_hora: int = 10,
               cola_max: int = 4, tmp_dir: Path | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(_Proteccion)
-    app.state.visitas = {}      # ip -> instantes (monotonic) dentro de la última hora
-    app.state.pendientes = 0    # en análisis + esperando turno
+    app.state.visitas = OrderedDict()   # ip -> instantes (monotonic) de la última hora, LRU
+    app.state.pendientes = 0            # en análisis + esperando turno
     turno = asyncio.Semaphore(1)
+    ultima_purga = time.monotonic()
 
-    def limite_ok(ip: str) -> bool:
-        ahora = time.monotonic()
+    def _purgar(ahora: float) -> None:
+        nonlocal ultima_purga
+        if ahora - ultima_purga < PURGA_S:
+            return
+        ultima_purga = ahora
         visitas = app.state.visitas
         for k in [k for k, v in visitas.items() if not v or ahora - v[-1] >= VENTANA_S]:
-            del visitas[k]      # el almacén no crece: se descartan las IP sin actividad reciente
-        q = visitas.setdefault(ip, deque())
+            del visitas[k]
+
+    def en_limite(ip: str) -> bool:
+        ahora = time.monotonic()
+        _purgar(ahora)
+        q = app.state.visitas.get(ip)
+        if q is None:
+            return False
         while q and ahora - q[0] >= VENTANA_S:
             q.popleft()
-        if len(q) >= por_hora:
-            return False
-        q.append(ahora)
-        return True
+        return len(q) >= por_hora
+
+    def registrar(ip: str) -> None:
+        visitas = app.state.visitas
+        q = visitas.get(ip)
+        if q is None:
+            while len(visitas) >= MAX_IPS:
+                visitas.popitem(last=False)     # el almacén tiene tope: sale la menos reciente
+            q = visitas[ip] = deque()
+        visitas.move_to_end(ip)
+        q.append(time.monotonic())
+
+    def devolver(ip: str) -> None:
+        q = app.state.visitas.get(ip)
+        if q:
+            q.pop()
 
     @app.exception_handler(RequestValidationError)
     async def _formulario(request, exc):
         return _error(400, ERR_FORMULARIO)
 
+    @app.exception_handler(StarletteHTTPException)
+    async def _http(request, exc):
+        return _error(exc.status_code, MENSAJES_HTTP.get(
+            exc.status_code, ERR_FORMULARIO if exc.status_code == 400 else ERR_GENERICO))
+
+    @app.exception_handler(Exception)
+    async def _inesperado(request, exc):
+        return _error(500, ERR_GENERICO)
+
     @app.post("/api/analizar")
-    async def analizar(request: Request, archivo: UploadFile):
+    async def analizar(request: Request):
+        ip = _ip(request)
+        if en_limite(ip):       # antes de leer el cuerpo
+            return _error(429, ERR_LIMITE)
+        form = None
         ruta = None
+        registrado = False
         try:
-            if not limite_ok(_ip(request)):
-                return _error(429, ERR_LIMITE)
+            form = await request.form(max_files=1, max_fields=1, max_part_size=MAX_CAMPO)
+            archivo = form.get("archivo")
+            if not isinstance(archivo, StarletteUploadFile):
+                return _error(400, ERR_FORMULARIO)
             if app.state.pendientes >= cola_max:
                 return _error(503, ERR_COLA)
             app.state.pendientes += 1
@@ -165,7 +222,13 @@ def crear_app(analizador, web_dir: Path = Path("web/app"), por_hora: int = 10,
                         if total > MAX_BYTES:
                             return _error(413, ERR_GRANDE)
                         await run_in_threadpool(f.write, trozo)
+                if await request.is_disconnected():
+                    return _error(400, ERR_FORMULARIO)
                 async with turno:
+                    if await request.is_disconnected():
+                        return _error(400, ERR_FORMULARIO)
+                    registrar(ip)
+                    registrado = True
                     resultado = await run_in_threadpool(analizador.analizar, ruta)
             finally:
                 app.state.pendientes -= 1
@@ -174,13 +237,20 @@ def crear_app(analizador, web_dir: Path = Path("web/app"), por_hora: int = 10,
                      datos.get("pista"), _tamano(total), datos.get("veredicto"),
                      datos.get("segundos"))
             return datos
+        except _Excedido:
+            raise
         except ArchivoNoSoportado as e:
+            if registrado:
+                devolver(ip)
             return _error(415, str(e.args[0]) if e.args else ERR_GENERICO)
+        except StarletteHTTPException:
+            raise
         except Exception as e:      # noqa: BLE001 - nada del error llega al cliente ni al log
             log.error("fallo el analisis (%s)", type(e).__name__)
             return _error(500, ERR_GENERICO)
         finally:
-            await archivo.close()
+            if form is not None:
+                await form.close()
             if ruta is not None:
                 ruta.unlink(missing_ok=True)
 
@@ -199,4 +269,5 @@ if __name__ == "__main__":
     raiz = Path(__file__).resolve().parents[3]
     umbrales = json.loads((raiz / "config" / "umbrales.json").read_text())
     uvicorn.run(crear_app(Analizador(umbrales), web_dir=raiz / "web" / "app"),
-                host="0.0.0.0", port=7860, access_log=False)
+                host="0.0.0.0", port=7860, access_log=False,
+                proxy_headers=False, limit_concurrency=48, timeout_keep_alive=5)
