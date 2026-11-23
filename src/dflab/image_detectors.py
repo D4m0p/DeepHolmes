@@ -10,6 +10,7 @@ Nota: el ONNX de `onnx-community/...` usa otra normalización (la de CLIP); no s
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,8 @@ import torch
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
+# DFLAB_MODELOS_DIR permite ubicar los pesos fuera del repositorio (p. ej. en un contenedor).
+MODELOS = Path(os.environ.get("DFLAB_MODELOS_DIR") or ROOT / "models")
 
 
 class CommFor384:
@@ -32,7 +35,7 @@ class CommFor384:
 
         if threads:
             torch.set_num_threads(threads)
-        weights = weights or ROOT / "models/commfor-384/model.safetensors"
+        weights = weights or MODELOS / "commfor-384/model.safetensors"
         self.vit = timm.create_model("vit_small_patch16_384", pretrained=False, num_classes=1)
         sd = {k.removeprefix("vit."): v for k, v in load_file(str(weights)).items()}
         self.vit.load_state_dict(sd, strict=True)  # el prefijo "vit." solo está en los pesos oficiales
@@ -78,4 +81,4 @@ class CommForFrontier(CommFor384):
     threshold = 0.65
 
     def __init__(self, threads: int | None = None):
-        super().__init__(ROOT / "models/commfor-frontier-2026-08/model.safetensors", threads)
+        super().__init__(MODELOS / "commfor-frontier-2026-08/model.safetensors", threads)

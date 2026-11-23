@@ -8,13 +8,15 @@ repos originales).
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
 
 WINDOW = 64600
-ROOT = Path(__file__).resolve().parents[2] / "models"
+# DFLAB_MODELOS_DIR permite ubicar los pesos fuera del repositorio (p. ej. en un contenedor).
+ROOT = Path(os.environ.get("DFLAB_MODELOS_DIR") or Path(__file__).resolve().parents[2] / "models")
 MODELS = {
     "aasist": ROOT / "aasist" / "aasist.onnx",
     "w2v2-aasist": ROOT / "w2v2-aasist" / "w2v2-aasist.onnx",
