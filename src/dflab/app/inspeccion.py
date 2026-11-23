@@ -18,7 +18,7 @@ from dflab.channels import _ffmpeg_path
 
 MAX_PIXELES = 50_000_000
 TIEMPO_LIMITE_S = 30
-SEGUNDOS_MAX = 10  # solo se analizan los primeros ~4 s
+SEGUNDOS_MAX = 10  # se decodifican 10 s como tope; los detectores usan solo los primeros ~4 s
 
 Image.MAX_IMAGE_PIXELS = MAX_PIXELES
 
@@ -45,6 +45,15 @@ _CONTENEDORES = {
     "matroska,webm": "webm",
 }
 _MP4 = "mov,mp4,m4a,3gp,3g2,mj2"
+# Nombre de demuxer que se fija con -f para cada format_name de ffprobe
+_DEMUXER = {
+    "wav": "wav", "mp3": "mp3", "ogg": "ogg", "amr": "amr", "aac": "aac",
+    "matroska,webm": "matroska", _MP4: "mov",
+}
+# Solo estos demuxers pueden abrir el archivo (evita concat, hls, etc.)
+_FORMAT_WHITELIST = "wav,mp3,ogg,amr,aac,mov,matroska,webm"
+# Contenedores que pueden llevar video de verdad
+_CON_VIDEO = ("matroska,webm", _MP4)
 
 # Tabla de cuantización de luminancia estándar (IJG, calidad 50), orden natural
 _LUMA_STD = [
@@ -95,6 +104,8 @@ def _tipo_imagen(cabecera: bytes) -> str | None:
 
 
 def _abrir_imagen(ruta: Path) -> Image.Image:
+    # catch_warnings no es seguro entre hilos: la guarda real es la comprobación
+    # explícita de ancho*alto más abajo (y el límite de Pillow, que lanza error).
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -125,6 +136,9 @@ def _calidad_jpeg(im: Image.Image) -> int | None:
 
 
 def _exif_camara(im: Image.Image) -> str | None:
+    # Solo JPEG/WebP; en PNG getexif() decodificaría toda la imagen.
+    if im.format not in ("JPEG", "MPO", "WEBP"):
+        return None
     try:
         exif = im.getexif()
     except Exception:
@@ -136,7 +150,11 @@ def _exif_camara(im: Image.Image) -> str | None:
 
 
 def _inspeccionar_imagen(ruta: Path) -> Hechos:
-    im = _abrir_imagen(ruta)
+    with _abrir_imagen(ruta) as im:
+        return _hechos_imagen(im)
+
+
+def _hechos_imagen(im: Image.Image) -> Hechos:
     formato = (im.format or "").lower()
     if formato not in ("jpeg", "png", "webp", "heif", "heic"):
         raise ArchivoNoSoportado(_NO_SOPORTADO)
@@ -153,10 +171,12 @@ def _inspeccionar_imagen(ruta: Path) -> Hechos:
     )
 
 
-def _inspeccionar_audio(ruta: Path) -> Hechos:
+def _sondear(ruta: Path) -> tuple[dict, str]:
+    """ffprobe fijado a los demuxers permitidos. Devuelve (info, format_name)."""
     proc = _ejecutar([
         _ruta_ffprobe(), "-v", "error", "-print_format", "json",
-        "-show_format", "-show_streams", "-protocol_whitelist", "file", "-i", f"file:{ruta}",
+        "-show_format", "-show_streams", "-protocol_whitelist", "file",
+        "-format_whitelist", _FORMAT_WHITELIST, "-i", f"file:{ruta}",
     ])
     if proc.returncode != 0:
         raise ArchivoNoSoportado(_NO_SOPORTADO)
@@ -164,15 +184,22 @@ def _inspeccionar_audio(ruta: Path) -> Hechos:
         info = json.loads(proc.stdout)
     except ValueError:
         raise ArchivoNoSoportado(_NO_SOPORTADO) from None
+    nombre = info.get("format", {}).get("format_name", "")
+    if nombre not in _DEMUXER:
+        raise ArchivoNoSoportado(_NO_SOPORTADO)
+    return info, nombre
+
+
+def _inspeccionar_audio(ruta: Path) -> Hechos:
+    info, nombre = _sondear(ruta)
     streams = info.get("streams", [])
-    if any(
+    if nombre in _CON_VIDEO and any(
         s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")
         for s in streams
     ):
         raise ArchivoNoSoportado("Por ahora no analizamos videos. Suba solo el audio o una imagen.")
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
-    nombre = info.get("format", {}).get("format_name", "")
-    if audio is None or not (nombre in _CONTENEDORES or nombre == _MP4):
+    if audio is None:
         raise ArchivoNoSoportado(_NO_SOPORTADO)
     codec = audio.get("codec_name", "")
     if nombre == _MP4:
@@ -228,9 +255,12 @@ def inspeccionar(ruta: Path) -> Hechos:
 
 
 def cargar_audio(ruta: Path) -> np.ndarray:
+    # No se confía en quien llama: se vuelve a sondear y se fija el demuxer.
+    _, nombre = _sondear(Path(ruta))
     proc = _ejecutar([
         _ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-nostdin",
-        "-protocol_whitelist", "file", "-i", f"file:{Path(ruta)}",
+        "-protocol_whitelist", "file", "-format_whitelist", _FORMAT_WHITELIST,
+        "-f", _DEMUXER[nombre], "-i", f"file:{Path(ruta)}",
         "-t", str(SEGUNDOS_MAX), "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-",
     ])
     if proc.returncode != 0 or not proc.stdout:
