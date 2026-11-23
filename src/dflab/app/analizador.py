@@ -39,21 +39,29 @@ class Resultado:
                                             for r in self.razones]}
 
 
-def _cargar_detectores() -> dict:
-    from dflab.detectors import OnnxDetector
-    from dflab.image_detectors import CommFor384, CommForFrontier
-
+def _cargar_pista(pista: str) -> dict:
     hilos = os.cpu_count() or 1
-    return {"aasist": OnnxDetector("aasist", threads=hilos),
-            "w2v2-aasist": OnnxDetector("w2v2-aasist", threads=hilos),
-            "commfor384": CommFor384(threads=hilos),
+    if pista == "voz":
+        from dflab.detectors import OnnxDetector
+        return {n: OnnxDetector(n, threads=hilos) for n in NOMBRES["voz"]}
+    from dflab.image_detectors import CommFor384, CommForFrontier
+    return {"commfor384": CommFor384(threads=hilos),
             "commfor_frontier": CommForFrontier(threads=hilos)}
+
+
+def _cargar_detectores(umbrales: dict) -> dict:
+    """Solo las pistas con algún umbral activo: las otras nunca llegan a los detectores."""
+    out: dict = {}
+    for pista in NOMBRES:
+        if umbrales[pista]["low"] is not None or umbrales[pista]["high"] is not None:
+            out.update(_cargar_pista(pista))
+    return out
 
 
 class Analizador:
     def __init__(self, umbrales: dict, detectores: dict | None = None):
         self.umbrales = umbrales
-        self.detectores = detectores if detectores is not None else _cargar_detectores()
+        self.detectores = detectores if detectores is not None else _cargar_detectores(umbrales)
 
     def analizar(self, ruta: Path) -> Resultado:
         t0 = time.time()

@@ -175,3 +175,12 @@ def test_humo_modelos_reales():
         json.dumps(r.a_dict())
     print(f"carga de modelos: {carga:.1f}s")
     assert time.time() - t0 < 30
+
+
+def test_no_carga_detectores_de_pista_sin_umbrales(monkeypatch):
+    import dflab.app.analizador as m
+    cargadas = []
+    monkeypatch.setattr(m, "_cargar_pista", lambda pista: cargadas.append(pista) or {})
+    umb = {"voz": {**UMBRALES["voz"], "low": None, "high": None}, "imagen": UMBRALES["imagen"]}
+    Analizador(umb)
+    assert cargadas == ["imagen"]
