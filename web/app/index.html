@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="estilos.css"></head><body>
 <a class="salto" href="#contenido">Saltar al contenido</a>
 <div class="wrap">
-<nav aria-label="Principal"><a class="logo" href="index.html"><i aria-hidden="true">◐</i>DeepHolmes</a>
+<nav aria-label="Principal"><a class="logo" href="index.html"><img src="logo.svg" alt="" width="26" height="26">DeepHolmes</a>
 <span class="links"><a href="como-funciona.html">Cómo funciona</a><a href="limites.html">Límites</a><a href="privacidad.html">Privacidad</a></span>
 <a class="pill" href="index.html#herramienta" data-analizar>Analizar un archivo</a></nav>
 </div>
@@ -21,23 +21,24 @@
   </div>
   <div class="stage"><canvas id="fondo" aria-hidden="true"></canvas>
     <div class="app" id="herramienta" role="region" aria-label="Herramienta de análisis">
-      <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>◐ DeepHolmes · Análisis</span></div>
+      <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>DeepHolmes · Análisis</span></div>
       <div class="body">
         <div class="izq">
-          <label class="drop" id="zona" for="archivo"><span><b>Arrastre aquí un audio o una imagen</b>o toque para elegir<small>Máx. 20 MB · No guardamos su archivo</small></span></label>
+          <label class="drop" id="zona" for="archivo"><span><b>Arrastre aquí un audio o una imagen</b>haga clic o toque para elegir<small>Máx. 20 MB · No guardamos su archivo</small></span></label>
           <input class="sr" type="file" id="archivo" accept="audio/*,image/*">
           <div class="chip-archivo" id="chip" hidden><span id="nombre"></span><span id="estado-chip"></span></div>
         </div>
-        <div class="res" id="res" data-v="duda" aria-live="polite" aria-atomic="true">
-          <span class="etiqueta">Ejemplo</span>
+        <div class="res" id="res" data-v="duda">
+          <span class="etiqueta">Ejemplo de resultado</span>
           <span class="chip">Voz · experimental</span>
           <div class="ver"><span class="ic" aria-hidden="true">?</span><b>No se puede saber</b></div>
           <ul class="why">
-            <li data-i="✓">Analizamos una nota de voz de 20 segundos.</li>
-            <li data-i="!">Audio comprimido, del tipo de WhatsApp.</li>
-            <li data-i="!">Con voz todavía no damos un veredicto confiable.</li>
+            <li data-i="✓">Analizamos: un audio de 20 segundos</li>
+            <li data-i="i">Esta función es experimental: las voces de generadores muy nuevos son difíciles de detectar.</li>
+            <li data-i="!">El audio parece comprimido, como el que envía WhatsApp o una llamada. Con este tipo de audio los resultados son menos fiables.</li>
+            <li data-i="!">Para este tipo de archivo todavía no podemos dar una respuesta confiable: en nuestras pruebas el detector no fue lo bastante fiable.</li>
           </ul>
-          <div class="next"><b>¿Qué puede hacer?</b> Llame a la persona por otra vía y pregúntele algo que solo ella sepa.</div>
+          <div class="next"><b>¿Qué puede hacer?</b> No podemos confirmar si es auténtico. Llame a la persona por otro medio (una llamada normal, por ejemplo) y pregúntele algo que solo ella sabría. No envíe dinero ni datos hasta confirmarlo.</div>
         </div>
       </div>
     </div>
@@ -45,14 +46,14 @@
 </section>
 </div>
 
-<div class="strip" aria-label="Casos que probamos"><div>
-<span class="grupo"><span>Notas de voz de WhatsApp</span><span>Llamadas telefónicas</span><span>Fotos reenviadas</span><span>Capturas de pantalla</span><span>Imágenes de redes sociales</span><span>Audio OGG · MP3 · M4A</span><span>Imagen JPEG · PNG · WebP</span></span>
-<span class="grupo" aria-hidden="true"><span>Notas de voz de WhatsApp</span><span>Llamadas telefónicas</span><span>Fotos reenviadas</span><span>Capturas de pantalla</span><span>Imágenes de redes sociales</span><span>Audio OGG · MP3 · M4A</span><span>Imagen JPEG · PNG · WebP</span></span>
+<div class="strip" role="region" aria-label="Archivos que reconocemos"><div>
+<span class="grupo"><span>Notas de voz de WhatsApp</span><span>Audio WAV · MP3 · OGG · M4A</span><span>Fotos reenviadas</span><span>Capturas de pantalla</span><span>Imágenes de redes sociales</span><span>Imagen JPEG · PNG · WebP</span></span>
+<span class="grupo" aria-hidden="true"><span>Notas de voz de WhatsApp</span><span>Audio WAV · MP3 · OGG · M4A</span><span>Fotos reenviadas</span><span>Capturas de pantalla</span><span>Imágenes de redes sociales</span><span>Imagen JPEG · PNG · WebP</span></span>
 </div></div>
 
 <div class="wrap"><section class="three" aria-label="Lo que debe saber">
   <div><span class="n">01</span><h2>No da pruebas</h2><p>Un resultado no sirve como evidencia. Es una pista para decidir si desconfiar.</p><a href="limites.html#no-da-pruebas">Ver el detalle</a></div>
-  <div><span class="n">02</span><h2>Le dice cuándo no sabe</h2><p>Si el archivo está muy comprimido o los análisis no coinciden, se lo decimos en lugar de adivinar.</p><a href="limites.html#cuando-no-sabe">Ver el detalle</a></div>
+  <div><span class="n">02</span><h2>Le dice cuándo no sabe</h2><p>Si el archivo está muy comprimido, se lo advertimos entre las razones; si los análisis no coinciden, le decimos que no se puede saber.</p><a href="limites.html#cuando-no-sabe">Ver el detalle</a></div>
   <div><span class="n">03</span><h2>No guarda nada</h2><p>Su archivo se analiza y se borra. No pedimos cuenta ni datos personales.</p><a href="privacidad.html">Ver el detalle</a></div>
 </section></div>
 </main>

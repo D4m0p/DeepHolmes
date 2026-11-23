@@ -5,6 +5,7 @@
   var MAX = 20 * 1024 * 1024;
   var ERR_GRANDE = "El archivo supera el máximo de 20 MB. Elija uno más pequeño.";
   var ERR_RED = "No pudimos conectar con el servidor. Revise su conexión e intente de nuevo.";
+  var ERR_COLA = "Hay muchas personas usando el detector; intente en un minuto.";
   var ERR_GENERICO = "Ocurrió un problema al analizar el archivo. Intente de nuevo más tarde.";
   var ICONO = { real: "✓", duda: "?", generado: "!" };
   var MARCA = { ok: "✓", aviso: "!", info: "i" };
@@ -18,6 +19,9 @@
   if (!entrada || !zona || !res) return;
 
   var ejemplo = Array.prototype.slice.call(res.childNodes);
+  // Se activa después de pintar el ejemplo para que no se anuncie.
+  res.setAttribute("aria-live", "polite");
+  res.setAttribute("aria-atomic", "true");
   var ocupado = false;
 
   function el(tag, clase, texto) {
@@ -52,6 +56,8 @@
     res.appendChild(e);
     res.appendChild(otro());
     estadoChip.textContent = "con error";
+    e.tabIndex = -1;
+    e.focus();
   }
 
   function mostrarResultado(d) {
@@ -63,7 +69,9 @@
     var ic = el("span", "ic", ICONO[v]);
     ic.setAttribute("aria-hidden", "true");
     ver.appendChild(ic);
-    ver.appendChild(el("b", "", String(d.titulo || "")));
+    var tit = el("b", "", String(d.titulo || ""));
+    tit.tabIndex = -1;
+    ver.appendChild(tit);
     res.appendChild(ver);
     if (Array.isArray(d.razones) && d.razones.length) {
       var ul = el("ul", "why");
@@ -84,6 +92,7 @@
       res.appendChild(el("p", "meta", "Análisis en " + d.segundos.toFixed(1).replace(".", ",") + " s"));
     res.appendChild(otro());
     estadoChip.textContent = "listo";
+    tit.focus();
   }
 
   function volver(abrir) {
@@ -92,9 +101,11 @@
     entrada.disabled = false;
     entrada.value = "";
     chip.hidden = true;
+    res.setAttribute("aria-live", "off");
     vaciar();
     res.setAttribute("data-v", "duda");
     ejemplo.forEach(function (n) { res.appendChild(n); });
+    setTimeout(function () { res.setAttribute("aria-live", "polite"); }, 300);
     entrada.focus();
     if (abrir) entrada.click();
   }
@@ -110,7 +121,7 @@
     if (ocupado || !archivo) return;
     nombre.textContent = archivo.name;
     chip.hidden = false;
-    if (archivo.size > MAX) { mostrarError(ERR_GRANDE); return; }
+    if (archivo.size > MAX) { entrada.value = ""; mostrarError(ERR_GRANDE); return; }
     ocupado = true;
     zona.classList.add("ocupada");
     entrada.disabled = true;
@@ -127,7 +138,8 @@
       var d = null;
       try { d = JSON.parse(xhr.responseText); } catch (e) { d = null; }
       if (xhr.status >= 200 && xhr.status < 300 && d && d.veredicto) mostrarResultado(d);
-      else mostrarError(d && typeof d.error === "string" ? d.error : ERR_GENERICO);
+      else if (d && typeof d.error === "string") mostrarError(d.error);
+      else mostrarError(xhr.status === 503 ? ERR_COLA : ERR_GENERICO);
     };
     xhr.onerror = xhr.ontimeout = function () { terminar(); mostrarError(ERR_RED); };
     xhr.send(datos);
@@ -143,6 +155,11 @@
   zona.addEventListener("drop", function (e) {
     var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     if (f) analizar(f);
+  });
+
+  // Soltar un archivo fuera de la zona no debe abrirlo en el navegador.
+  ["dragover", "drop"].forEach(function (t) {
+    document.addEventListener(t, function (e) { e.preventDefault(); });
   });
 
   // Los botones «Analizar un archivo» llevan a la herramienta y dejan el foco en ella.

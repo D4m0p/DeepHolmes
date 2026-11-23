@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="estilos.css"></head><body>
 <a class="salto" href="#contenido">Saltar al contenido</a>
 <div class="wrap">
-<nav aria-label="Principal"><a class="logo" href="index.html"><i aria-hidden="true">◐</i>DeepHolmes</a>
+<nav aria-label="Principal"><a class="logo" href="index.html"><img src="logo.svg" alt="" width="26" height="26">DeepHolmes</a>
 <span class="links"><a href="como-funciona.html" aria-current="page">Cómo funciona</a><a href="limites.html">Límites</a><a href="privacidad.html">Privacidad</a></span>
 <a class="pill" href="index.html#herramienta" data-analizar>Analizar un archivo</a></nav>
 </div>
@@ -16,25 +16,26 @@
 
 <h2>Qué pasa con su archivo</h2>
 <ol>
-<li><strong>Lo revisamos por fuera.</strong> Miramos el tipo de archivo y datos básicos: si el audio está comprimido como los de WhatsApp o una llamada, si la imagen fue reducida o recomprimida.</li>
-<li><strong>Tomamos una muestra.</strong> De un audio analizamos solo los primeros 4 segundos aproximadamente; de una imagen, la imagen completa. Un audio de menos de 2 segundos es demasiado corto para opinar.</li>
-<li><strong>Dos análisis independientes.</strong> Por cada tipo de archivo usamos dos detectores distintos, hechos por equipos distintos.</li>
-<li><strong>Tienen que coincidir.</strong> Solo damos una respuesta clara si los dos detectores van en el mismo sentido y con suficiente seguridad. Si no, le decimos «No se puede saber».</li>
+<li><strong>Lo revisamos por fuera.</strong> Miramos el tipo de archivo y datos básicos: la duración de un audio, si está comprimido como los de WhatsApp o una llamada, si una imagen fue reducida o recomprimida. Si hay algo que le quita fiabilidad al análisis, se lo advertimos entre las razones.</li>
+<li><strong>Con una imagen, la analizamos.</strong> Usamos dos detectores distintos sobre la imagen completa.</li>
+<li><strong>Los dos detectores miran lo mismo por separado.</strong> Si van claramente en sentidos opuestos, le decimos «No se puede saber» en lugar de elegir uno.</li>
+<li><strong>Con audio, hoy no hay veredicto.</strong> Revisamos el formato, la duración y la compresión y le decimos qué puede hacer. Los detectores de voz están apagados hasta que sean confiables (más abajo explicamos por qué).</li>
 <li><strong>Borramos el archivo.</strong> Se elimina apenas termina el análisis, incluso si algo falla.</li>
 </ol>
+<p class="leve">Los pasos 2 y 3 se aplican hoy a imágenes. Un audio de menos de 2 segundos es demasiado corto para opinar.</p>
 
 <h2>Las tres respuestas posibles</h2>
-<div class="tarjeta"><h3>Parece real</h3><p>Los dos análisis no encontraron señales de generación artificial. Es una pista a favor, no una garantía.</p></div>
-<div class="tarjeta"><h3>No se puede saber</h3><p>Los análisis no coinciden, la seguridad no alcanza o el archivo está tan comprimido que se perdieron las pistas. Es una respuesta honesta, no un fallo. En ese caso conviene verificar por otra vía.</p></div>
-<div class="tarjeta"><h3>Parece generado</h3><p>Los dos análisis encontraron señales típicas de imágenes creadas por inteligencia artificial. Puede equivocarse: lea <a href="limites.html">los límites</a>.</p></div>
+<div class="tarjeta"><h3>Parece real</h3><p>Los dos detectores de imagen no encontraron señales de generación artificial. Es una pista a favor, no una garantía.</p></div>
+<div class="tarjeta"><h3>No se puede saber</h3><p>Los dos detectores se contradicen, el audio es muy corto o no tiene voz, o se trata de voz, para la que hoy no damos veredicto. Es una respuesta honesta, no un fallo: en ese caso conviene verificar por otra vía.</p></div>
+<div class="tarjeta"><h3>Parece generado</h3><p>Los dos detectores de imagen encontraron señales típicas de imágenes creadas por inteligencia artificial. Puede equivocarse: lea <a href="limites.html">los límites</a>.</p></div>
 <p>Nunca decimos «es falso» ni «es auténtico». Decimos «parece», porque eso es lo que podemos sostener.</p>
 
 <h2 id="voz">Por qué la voz es experimental</h2>
-<p>Medimos nuestros detectores de voz con grabaciones reales y generadas, también pasadas por compresión de llamadas y de WhatsApp. Ninguna combinación alcanzó el nivel de acierto que nos exigimos para dar un veredicto. Por eso, <strong>hoy la voz siempre responde «No se puede saber»</strong>. Aun así la analizamos y le mostramos las razones y qué puede hacer, como llamar a la persona por otra vía. Cuando esto mejore, lo diremos aquí.</p>
+<p>Medimos nuestros detectores de voz con grabaciones reales y generadas, también pasadas por compresión de llamadas y de WhatsApp. Ninguna regla alcanzó el nivel de acierto que nos exigimos, así que los dejamos apagados: <strong>hoy la voz siempre responde «No se puede saber»</strong>, sin pasar por ellos. Le mostramos qué notamos en el archivo y qué puede hacer, como llamar a la persona por otra vía. Cuando esto mejore, lo diremos aquí.</p>
 
 <h2 id="licencias">Qué detectores usamos y sus licencias</h2>
 <p>Todos son de código abierto con licencia MIT.</p>
-<h3>Voz</h3>
+<h3>Voz (apagados por ahora)</h3>
 <ul>
 <li><strong>AASIST</strong> (<a href="https://github.com/clovaai/aasist" rel="noopener noreferrer">código público</a>) · licencia MIT.</li>
 <li><strong>W2V2-AASIST</strong> · licencia MIT.</li>

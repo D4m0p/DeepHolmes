@@ -30,7 +30,7 @@ def test_nombre():
 
 def test_primera_razon_ok_con_lo_analizado():
     r = razones(_voz(), "duda", None)[0]
-    assert r.tipo == "ok" and "nota de voz de 20 segundos" in r.texto
+    assert r.tipo == "ok" and "audio de 20 segundos" in r.texto
     r = razones(_imagen(), "duda", None)[0]
     assert r.tipo == "ok" and "una imagen de 1080 × 1350 píxeles" in r.texto
 

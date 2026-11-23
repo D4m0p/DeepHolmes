@@ -48,8 +48,8 @@ def _analizado(h: Hechos) -> str:
                 dur = "1 segundo"
             else:
                 dur = f"{n} segundos"
-            return f"Analizamos: una nota de voz de {dur}"
-        return "Analizamos: una nota de voz"
+            return f"Analizamos: un audio de {dur}"
+        return "Analizamos: un audio"
     if h.ancho and h.alto:
         return f"Analizamos: una imagen de {h.ancho} × {h.alto} píxeles"
     return "Analizamos: una imagen"
