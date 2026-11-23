@@ -4,7 +4,7 @@ import zlib
 
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, PngImagePlugin
 
 from dflab.app.inspeccion import (
     ArchivoNoSoportado,
@@ -124,7 +124,7 @@ def test_bomba(tmp_path):
 
 def test_texto_plano_no_es_video(tmp_path):
     ruta = tmp_path / "x.txt"
-    ruta.write_text("hola, esto es texto\n" * 10)
+    ruta.write_text("linea de texto sin acentos\n" * 3000)
     with pytest.raises(ArchivoNoSoportado) as e:
         inspeccionar(ruta)
     assert "video" not in e.value.args[0].lower()
@@ -140,10 +140,11 @@ def test_gif_no_es_video(tmp_path):
 
 @pytest.mark.parametrize("nombre,contenido", [
     ("lista.ffconcat", "ffconcat version 1.0\nfile vecino.wav\n"),
-    ("lista.m3u8", "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\nvecino.wav\n#EXT-X-ENDLIST\n"),
+    ("lista.m3u8", "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nvecino.mp3\n#EXT-X-ENDLIST\n"),
 ])
 def test_listas_que_apuntan_a_otro_archivo(tmp_path, nombre, contenido):
-    _tono(tmp_path / "vecino.wav", 1, 16000)
+    _tono(tmp_path / "vecino.wav", 3, 16000)
+    _tono(tmp_path / "vecino.mp3", 3, 16000)
     ruta = tmp_path / nombre
     ruta.write_text(contenido)
     with pytest.raises(ArchivoNoSoportado):
@@ -154,10 +155,13 @@ def test_listas_que_apuntan_a_otro_archivo(tmp_path, nombre, contenido):
 
 def test_png_no_decodifica_en_inspeccion(tmp_path, monkeypatch):
     ruta = _imagen(tmp_path, "a.png")
+    llamadas = []
+    original = PngImagePlugin.PngImageFile.load
 
-    def _no_load(self):
-        raise AssertionError("se llamó a load()")
+    def _registra(self):
+        llamadas.append(1)
+        return original(self)
 
-    monkeypatch.setattr(Image.Image, "load", _no_load)
-    monkeypatch.setattr("PIL.PngImagePlugin.PngImageFile.load", _no_load)
+    monkeypatch.setattr(PngImagePlugin.PngImageFile, "load", _registra)
     assert inspeccionar(ruta).formato == "png"
+    assert llamadas == []

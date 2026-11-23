@@ -257,10 +257,13 @@ def inspeccionar(ruta: Path) -> Hechos:
 def cargar_audio(ruta: Path) -> np.ndarray:
     # No se confía en quien llama: se vuelve a sondear y se fija el demuxer.
     _, nombre = _sondear(Path(ruta))
+    demuxer = _DEMUXER[nombre]
+    # -enable_drefs es opción del demuxer mov; en otros daría error
+    extra = ["-enable_drefs", "0"] if demuxer == "mov" else []
     proc = _ejecutar([
         _ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-nostdin",
         "-protocol_whitelist", "file", "-format_whitelist", _FORMAT_WHITELIST,
-        "-f", _DEMUXER[nombre], "-i", f"file:{Path(ruta)}",
+        *extra, "-f", demuxer, "-i", f"file:{Path(ruta)}",
         "-t", str(SEGUNDOS_MAX), "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-",
     ])
     if proc.returncode != 0 or not proc.stdout:
@@ -269,13 +272,13 @@ def cargar_audio(ruta: Path) -> np.ndarray:
 
 
 def cargar_imagen(ruta: Path) -> Image.Image:
-    im = _abrir_imagen(Path(ruta))
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            im.load()
-    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
-        raise ArchivoNoSoportado("La imagen es demasiado grande para analizarla.") from None
-    except Exception:
-        raise ArchivoNoSoportado("No se pudo leer la imagen.") from None
-    return im.convert("RGB")
+    with _abrir_imagen(Path(ruta)) as im:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                im.load()
+        except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+            raise ArchivoNoSoportado("La imagen es demasiado grande para analizarla.") from None
+        except Exception:
+            raise ArchivoNoSoportado("No se pudo leer la imagen.") from None
+        return im.convert("RGB")
