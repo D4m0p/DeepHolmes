@@ -1,0 +1,169 @@
+<title>Deepfake Lab · Avance</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: cuaderno de laboratorio. Una columna; arriba el estado de la fase 0, luego evidencia por pista, al final lo que sigue. */
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --fg: #161a22; --muted: #5b6372; --line: #dde1e8;
+  --accent: #3b4fd8; --good: #1f8a5b; --warn: #b7791f; --bad: #c2413a; --idle: #9aa3b2;
+  --font-ui: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1218; --surface: #171b23; --fg: #e6e9ef; --muted: #98a1b1; --line: #2a303b;
+  --accent: #8b9bff; --good: #4cc38a; --warn: #e0a84a; --bad: #f0726a; --idle: #5c6575; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1218; --surface: #171b23; --fg: #e6e9ef; --muted: #98a1b1; --line: #2a303b;
+  --accent: #8b9bff; --good: #4cc38a; --warn: #e0a84a; --bad: #f0726a; --idle: #5c6575; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font-ui); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.25rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font: 500 0.72rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+header { display: grid; gap: 10px; }
+section { display: grid; gap: 16px; }
+
+/* pipeline de la fase 0 */
+.pipe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .pipe { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 6px; align-content: start; border-top: 3px solid var(--idle); }
+.stage.done { border-top-color: var(--good); }
+.stage.next { border-top-color: var(--warn); }
+.stage p { font-size: 0.88rem; color: var(--muted); }
+.pill { justify-self: start; font: 500 0.7rem var(--font-mono); padding: 2px 8px; border-radius: 99px; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--idle); background: color-mix(in srgb, var(--idle) 14%, transparent); }
+.done .pill { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.next .pill { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+
+/* hallazgos */
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.finding { border-left: 2px solid var(--accent); padding: 2px 0 2px 14px; display: grid; gap: 4px; }
+.finding .big { font: 600 1.6rem var(--font-mono); font-variant-numeric: tabular-nums; }
+.finding p { font-size: 0.9rem; }
+
+/* mapas de calor */
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
+th, td { padding: 7px 8px; text-align: center; white-space: nowrap; }
+thead th { font: 500 0.7rem var(--font-mono); color: var(--muted); border-bottom: 1px solid var(--line); vertical-align: bottom; }
+tbody th { text-align: left; font-weight: 500; position: sticky; left: 0; background: var(--surface); border-right: 1px solid var(--line); }
+tbody th small { display: block; color: var(--muted); font-weight: 400; font-size: 0.75rem; }
+td.h { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 0.8rem; color: var(--muted); }
+.ramp { width: 160px; height: 10px; border-radius: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bad) 55%, var(--surface)), color-mix(in srgb, var(--warn) 45%, var(--surface)), color-mix(in srgb, var(--good) 50%, var(--surface))); }
+
+/* siguiente */
+ol.steps { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; max-width: 72ch; }
+ol.steps li::marker { font-family: var(--font-mono); color: var(--muted); }
+code { font-family: var(--font-mono); font-size: 0.85em; background: color-mix(in srgb, var(--accent) 10%, transparent); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.note { font-size: 0.85rem; color: var(--muted); }
+footer { font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">~/deepfake-lab · fase 0 · actualizado 23-11-2026</span>
+    <h1>Detector de deepfakes: cómo va</h1>
+    <p class="muted">Experimento de validación con compuerta ir/no-ir. La pregunta: ¿los detectores públicos se rompen con generadores modernos y canal real (llamadas, WhatsApp, capturas de pantalla), y se descalibran sus umbrales? Todo corre en CPU, sin GPU.</p>
+  </header>
+
+  <section aria-labelledby="s-fase">
+    <h2 id="s-fase">Fase 0, por pista</h2>
+    <div class="pipe">
+      <div class="stage done"><span class="pill">Hecho</span><h3>Voz</h3><p>AASIST y W2V2-AASIST en HISPASpoof y VoxENES, 10 canales de audio.</p></div>
+      <div class="stage done"><span class="pill">Hecho</span><h3>Imagen</h3><p>CommFor-384 y un ajuste de 2026 en CommFor-Eval y generadores 2025, 10 canales.</p></div>
+      <div class="stage next"><span class="pill">Siguiente</span><h3>Video</h3><p>DF26 (7 generadores de 2026). El repositorio ya responde; falta descargar y elegir detector.</p></div>
+      <div class="stage"><span class="pill">Pendiente</span><h3>Compuerta</h3><p>Decidir si seguir: ¿la degradación por canal es grande y consistente en las tres pistas?</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s-hall">
+    <h2 id="s-hall">Lo que dicen los datos hasta ahora</h2>
+    <div class="findings">
+      <div class="finding"><span class="eyebrow">Voz · generadores modernos</span><span class="big">0,54–0,60</span><p>AUROC en VoxENES (chatterbox, CosyVoice 3, Qwen3-TTS). Los detectores de audio públicos están casi al azar.</p></div>
+      <div class="finding"><span class="eyebrow">Voz · canal</span><span class="big">29% → 90%</span><p>Falsos positivos de AASIST en HISPASpoof al pasar de audio limpio a ruido de 5 dB con el mismo umbral.</p></div>
+      <div class="finding"><span class="eyebrow">Imagen · generadores 2025</span><span class="big">0,86 / 0,98</span><p>AUROC del detector de 2024 frente al ajuste de 2026. El segundo marca como falsas 20–24% de las fotos reales.</p></div>
+      <div class="finding"><span class="eyebrow">Imagen · canal</span><span class="big">25% → 47%</span><p>Generadas que se escapan (commfor384) al pasar de JPEG 95 a JPEG 50. El AUROC casi no cambia; lo que se rompe es el umbral.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s-audio">
+    <h2 id="s-audio">Voz: AUROC por canal</h2>
+    <p class="note">0,5 es azar, 1,0 es perfecto. Mitad de evaluación de cada conjunto; IC95 de unos ±4 puntos con n=393–450 y ±7 con n=142–227.</p>
+    <div class="scroll"><table id="t-audio"></table></div>
+  </section>
+
+  <section aria-labelledby="s-img">
+    <h2 id="s-img">Imagen: AUROC por canal</h2>
+    <p class="note">En CommFor-Eval las generadas son PNG y las reales JPEG, así que la referencia honesta es <code>jpeg=95</code>, no <code>clean</code>. El 0,98 de frontier en <em>modern</em> es cota superior: puede haber visto algunos de esos generadores al entrenar.</p>
+    <div class="scroll"><table id="t-img"></table></div>
+    <div class="legend"><span>AUROC</span><span class="mono">0,45</span><span class="ramp" aria-hidden="true"></span><span class="mono">1,00</span></div>
+  </section>
+
+  <section aria-labelledby="s-cal">
+    <h2 id="s-cal">El umbral es lo que se rompe</h2>
+    <p class="note">Error con el umbral fijado en la condición de referencia (EER limpio en voz, <code>jpeg=95</code> en imagen) cuando la muestra pasa por el canal. FPR: reales marcadas como falsas. FNR: falsas que se escapan.</p>
+    <div class="scroll"><table id="t-cal"></table></div>
+  </section>
+
+  <section aria-labelledby="s-sig">
+    <h2 id="s-sig">Siguiente paso</h2>
+    <ol class="steps">
+      <li><strong>Video con DF26.</strong> El repositorio <code>DF26/DF26</code> ya lista sus archivos; queda confirmar que los videos bajan, tomar un subconjunto chico (CPU) y elegir un detector abierto.</li>
+      <li><strong>Canal de video.</strong> Recompresión H.264 a varios bitrates, reescalado y la cadena de WhatsApp, igual que en audio e imagen.</li>
+      <li><strong>Compuerta.</strong> Con las tres pistas, decidir si la capa común de canal + calibración + abstención vale la fase 1.</li>
+    </ol>
+  </section>
+
+  <footer>Fuente: <code>results/*_report.md</code> y <code>NOTAS.md</code> en ~/deepfake-lab. Números de la mitad de evaluación; la otra mitad fija los umbrales.</footer>
+</div>
+
+<script>
+const AUDIO_CH = ["clean","g711_ulaw","amr_nb","opus_voice","opus 12k","mp3_64k","resample_8k","amr_nb+pérdida","ruido 15 dB","ruido 5 dB"];
+const AUDIO = [
+  ["AASIST","HISPASpoof · n=393",[.69,.71,.71,.71,.74,.69,.71,.77,.78,.64]],
+  ["W2V2-AASIST","HISPASpoof · n=142",[.80,.81,.80,.80,.77,.80,.80,.74,.73,.64]],
+  ["AASIST","VoxENES · n=450",[.60,.64,.61,.62,.64,.61,.64,.67,.50,.46]],
+  ["W2V2-AASIST","VoxENES · n=227",[.54,.60,.60,.56,.43,.56,.60,.66,.49,.47]],
+];
+const IMG_CH = ["clean","jpeg=95","jpeg=75","jpeg=50","whatsapp","social","resize512+jpeg85","screenshot","screenshot_jpeg","crop10+jpeg85"];
+const IMG = [
+  ["commfor384","CommFor-Eval · n=623",[.97,.95,.93,.92,.94,.94,.96,.96,.94,.95]],
+  ["commfor384","modern 2025 · n=586",[.86,.86,.85,.86,.87,.87,.90,.86,.88,.88]],
+  ["commfor_frontier","CommFor-Eval · n=623",[.97,.95,.95,.95,.95,.95,.96,.97,.95,.95]],
+  ["commfor_frontier","modern 2025 · n=586",[.98,.98,.98,.99,.98,.98,.98,.98,.98,.99]],
+];
+const CAL = [
+  ["AASIST · HISPASpoof","limpio","29 / 42","AMR-NB + pérdida","82 / 8"],
+  ["AASIST · HISPASpoof","limpio","29 / 42","ruido 5 dB","90 / 3"],
+  ["W2V2-AASIST · VoxENES","limpio","46 / 40","Opus 12 kbps","87 / 9"],
+  ["AASIST · VoxENES","limpio","43 / 41","ruido 5 dB","30 / 85"],
+  ["commfor384 · modern","jpeg=95","23 / 25","jpeg=50","8 / 47"],
+  ["commfor384 · modern","jpeg=95","23 / 25","whatsapp","12 / 32"],
+  ["commfor_frontier · modern","jpeg=95","5 / 10","resize512+jpeg85","0 / 23"],
+];
+function cell(v){
+  const t = Math.max(0, Math.min(1, (v - .45) / .55));
+  const mix = t < .5 ? `color-mix(in srgb, var(--warn) ${t*2*100}%, var(--bad))` : `color-mix(in srgb, var(--good) ${(t-.5)*2*100}%, var(--warn))`;
+  return `<td class="h" style="background:color-mix(in srgb, ${mix} 48%, var(--surface))">${v.toFixed(2).replace(".",",")}</td>`;
+}
+function heat(id, ch, rows){
+  document.getElementById(id).innerHTML =
+    `<thead><tr><th scope="col">detector</th>${ch.map(c=>`<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(([m,d,vals])=>`<tr><th scope="row">${m}<small>${d}</small></th>${vals.map(cell).join("")}</tr>`).join("") + `</tbody>`;
+}
+heat("t-audio", AUDIO_CH, AUDIO);
+heat("t-img", IMG_CH, IMG);
+document.getElementById("t-cal").innerHTML =
+  `<thead><tr><th scope="col">detector · conjunto</th><th scope="col">referencia</th><th scope="col">FPR / FNR %</th><th scope="col">canal</th><th scope="col">FPR / FNR %</th></tr></thead><tbody>` +
+  CAL.map(r=>`<tr><th scope="row">${r[0]}</th><td>${r[1]}</td><td class="h">${r[2]}</td><td>${r[3]}</td><td class="h"><strong>${r[4]}</strong></td></tr>`).join("") + `</tbody>`;
+</script>
