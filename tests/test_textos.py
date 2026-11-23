@@ -1,4 +1,5 @@
 import itertools
+import re
 
 from dflab.app.textos import NOMBRE, TITULO, Hechos, Razon, consejo, razones
 
@@ -31,7 +32,7 @@ def test_primera_razon_ok_con_lo_analizado():
     r = razones(_voz(), "duda", None)[0]
     assert r.tipo == "ok" and "nota de voz de 20 segundos" in r.texto
     r = razones(_imagen(), "duda", None)[0]
-    assert r.tipo == "ok" and "una imagen de 1080 × 1350" in r.texto
+    assert r.tipo == "ok" and "una imagen de 1080 × 1350 píxeles" in r.texto
 
 
 def test_voz_siempre_experimental():
@@ -81,7 +82,8 @@ def test_imagen_recomprimida():
 
 
 def test_sin_jerga():
-    prohibidas = ["AUROC", "EER", "logit", "umbral", "vos ", "tú ", "tienes"]
+    prohibidas = ["vos", "tú", "tienes", "puedes", "sabes", "querés", "podés", "tenés",
+                  "AUROC", "EER", "logit", "umbral"]
     textos = list(TITULO.values())
     for v in TITULO:
         for p in ("voz", "imagen"):
@@ -91,7 +93,7 @@ def test_sin_jerga():
                 textos += _textos(razones(h, v, m))
     for t in textos:
         for p in prohibidas:
-            assert p not in t, (p, t)
+            assert not re.search(rf"\b{re.escape(p)}\b", t, re.IGNORECASE), (p, t)
 
 
 def test_consejo_todas_las_combinaciones():
@@ -101,3 +103,14 @@ def test_consejo_todas_las_combinaciones():
 
 def test_razon_dataclass():
     assert Razon("ok", "x").tipo == "ok"
+
+
+def test_exif_largo_se_trunca():
+    rs = razones(_imagen(exif_camara="X" * 200), "duda", None)
+    t = [r.texto for r in rs if "XXX" in r.texto][0]
+    assert "X" * 60 + "…" in t and "X" * 61 not in t
+
+
+def test_duracion_singular_y_menor_a_uno():
+    assert "de 1 segundo" in razones(_voz(duracion_s=1.0), "duda", None)[0].texto
+    assert "menos de un segundo" in razones(_voz(duracion_s=0.4), "duda", None)[0].texto

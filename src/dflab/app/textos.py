@@ -34,13 +34,24 @@ class Hechos:
     exif_camara: str | None
 
 
+def _corto(texto: str, maximo: int = 60) -> str:
+    return texto if len(texto) <= maximo else texto[:maximo] + "…"
+
+
 def _analizado(h: Hechos) -> str:
     if h.pista == "voz":
         if h.duracion_s is not None:
-            return f"Analizamos: una nota de voz de {round(h.duracion_s)} segundos"
+            n = round(h.duracion_s)
+            if h.duracion_s < 1:
+                dur = "menos de un segundo"
+            elif n == 1:
+                dur = "1 segundo"
+            else:
+                dur = f"{n} segundos"
+            return f"Analizamos: una nota de voz de {dur}"
         return "Analizamos: una nota de voz"
     if h.ancho and h.alto:
-        return f"Analizamos: una imagen de {h.ancho} × {h.alto}"
+        return f"Analizamos: una imagen de {h.ancho} × {h.alto} píxeles"
     return "Analizamos: una imagen"
 
 
@@ -65,8 +76,8 @@ _MOTIVOS = {
     ),
     "silencio": Razon(
         "aviso",
-        "El archivo no tiene voz audible (sin voz audible: solo silencio o ruido), "
-        "por lo que no hay nada que analizar.",
+        "El archivo parece estar sin voz audible (solo silencio o ruido), "
+        "así que no hay nada que analizar.",
     ),
     "sin_veredicto": Razon(
         "aviso",
@@ -81,14 +92,14 @@ def razones(h: Hechos, veredicto: str, motivo: str | None) -> list[Razon]:
     if h.pista == "voz":
         out.append(Razon(
             "info",
-            "Las voces de generadores muy recientes son difíciles de detectar "
-            "(función experimental).",
+            "Esta función es experimental: las voces de generadores muy nuevos "
+            "son difíciles de detectar.",
         ))
         if h.comprimido_tipo_whatsapp:
             out.append(Razon(
                 "aviso",
                 "El audio parece comprimido, como el que envía WhatsApp o una llamada. "
-                "Con este tipo de audio el detector se equivoca más seguido.",
+                "Con este tipo de audio los resultados son menos fiables.",
             ))
     else:
         if _recomprimida(h):
@@ -100,7 +111,7 @@ def razones(h: Hechos, veredicto: str, motivo: str | None) -> list[Razon]:
         if h.exif_camara:
             out.append(Razon(
                 "info",
-                f"La imagen declara haber sido tomada con una cámara ({h.exif_camara}). "
+                f"La imagen declara haber sido tomada con una cámara ({_corto(h.exif_camara)}). "
                 "Eso no prueba que sea real: esos datos se pueden copiar o inventar.",
             ))
     if motivo in _MOTIVOS:
