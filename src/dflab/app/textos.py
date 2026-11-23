@@ -6,7 +6,7 @@ se dice "parece".
 from dataclasses import dataclass
 from typing import Literal
 
-NOMBRE = "¿Real?"
+NOMBRE = "DeepHolmes"
 
 TITULO = {
     "real": "Parece real",

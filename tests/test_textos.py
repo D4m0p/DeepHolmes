@@ -25,7 +25,7 @@ def _textos(rs):
 
 
 def test_nombre():
-    assert NOMBRE == "¿Real?"
+    assert NOMBRE == "DeepHolmes"
 
 
 def test_primera_razon_ok_con_lo_analizado():
