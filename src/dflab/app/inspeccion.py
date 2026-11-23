@@ -69,7 +69,15 @@ _LUMA_STD = [
 
 
 class ArchivoNoSoportado(Exception):
-    """El mensaje para la persona va en `.args[0]`."""
+    """El mensaje para la persona va en `.args[0]`.
+
+    `barato` es verdadero solo si se rechazó sin decodificar nada (cabecera, tipo, tamaño
+    declarado); entonces el servidor no cuenta el intento contra la cuota por hora.
+    """
+
+    def __init__(self, *args, barato: bool = False):
+        super().__init__(*args)
+        self.barato = barato
 
 
 def _ruta_ffprobe() -> str:
@@ -112,11 +120,11 @@ def _abrir_imagen(ruta: Path) -> Image.Image:
             im = Image.open(ruta)
         ancho, alto = im.size
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):
-        raise ArchivoNoSoportado("La imagen es demasiado grande para analizarla.") from None
+        raise ArchivoNoSoportado("La imagen es demasiado grande para analizarla.", barato=True) from None
     except Exception:
-        raise ArchivoNoSoportado(_NO_SOPORTADO) from None
+        raise ArchivoNoSoportado(_NO_SOPORTADO, barato=True) from None
     if ancho * alto > MAX_PIXELES:
-        raise ArchivoNoSoportado("La imagen es demasiado grande para analizarla.")
+        raise ArchivoNoSoportado("La imagen es demasiado grande para analizarla.", barato=True)
     return im
 
 
@@ -157,7 +165,7 @@ def _inspeccionar_imagen(ruta: Path) -> Hechos:
 def _hechos_imagen(im: Image.Image) -> Hechos:
     formato = (im.format or "").lower()
     if formato not in ("jpeg", "png", "webp", "heif", "heic"):
-        raise ArchivoNoSoportado(_NO_SOPORTADO)
+        raise ArchivoNoSoportado(_NO_SOPORTADO, barato=True)
     return Hechos(
         pista="imagen",
         formato=formato,
@@ -179,14 +187,14 @@ def _sondear(ruta: Path) -> tuple[dict, str]:
         "-format_whitelist", _FORMAT_WHITELIST, "-i", f"file:{ruta}",
     ])
     if proc.returncode != 0:
-        raise ArchivoNoSoportado(_NO_SOPORTADO)
+        raise ArchivoNoSoportado(_NO_SOPORTADO, barato=True)
     try:
         info = json.loads(proc.stdout)
     except ValueError:
-        raise ArchivoNoSoportado(_NO_SOPORTADO) from None
+        raise ArchivoNoSoportado(_NO_SOPORTADO, barato=True) from None
     nombre = info.get("format", {}).get("format_name", "")
     if nombre not in _DEMUXER:
-        raise ArchivoNoSoportado(_NO_SOPORTADO)
+        raise ArchivoNoSoportado(_NO_SOPORTADO, barato=True)
     return info, nombre
 
 
@@ -197,10 +205,10 @@ def _inspeccionar_audio(ruta: Path) -> Hechos:
         s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")
         for s in streams
     ):
-        raise ArchivoNoSoportado("Por ahora no analizamos videos. Suba solo el audio o una imagen.")
+        raise ArchivoNoSoportado("Por ahora no analizamos videos. Suba solo el audio o una imagen.", barato=True)
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
     if audio is None:
-        raise ArchivoNoSoportado(_NO_SOPORTADO)
+        raise ArchivoNoSoportado(_NO_SOPORTADO, barato=True)
     codec = audio.get("codec_name", "")
     if nombre == _MP4:
         formato = f"m4a/{codec}"
@@ -245,10 +253,10 @@ def inspeccionar(ruta: Path) -> Hechos:
     ruta = Path(ruta)
     cab = _cabecera(ruta)
     if not cab:
-        raise ArchivoNoSoportado("El archivo está vacío.")
+        raise ArchivoNoSoportado("El archivo está vacío.", barato=True)
     tipo = _tipo_imagen(cab)
     if tipo == "heic" and not _HEIC:
-        raise ArchivoNoSoportado("Por ahora no se admiten imágenes HEIC. Suba un JPEG o PNG.")
+        raise ArchivoNoSoportado("Por ahora no se admiten imágenes HEIC. Suba un JPEG o PNG.", barato=True)
     if tipo:
         return _inspeccionar_imagen(ruta)
     return _inspeccionar_audio(ruta)

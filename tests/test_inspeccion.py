@@ -165,3 +165,25 @@ def test_png_no_decodifica_en_inspeccion(tmp_path, monkeypatch):
     monkeypatch.setattr(PngImagePlugin.PngImageFile, "load", _registra)
     assert inspeccionar(ruta).formato == "png"
     assert llamadas == []
+
+
+def test_rechazos_baratos_y_caros(tmp_path, monkeypatch):
+    vacio = tmp_path / "v"
+    vacio.write_bytes(b"")
+    with pytest.raises(ArchivoNoSoportado) as e:
+        inspeccionar(vacio)
+    assert e.value.barato is True
+    pdf = tmp_path / "x.pdf"
+    pdf.write_bytes(b"%PDF-1.4 hola")
+    with pytest.raises(ArchivoNoSoportado) as e:
+        inspeccionar(pdf)
+    assert e.value.barato is True
+
+    def tarda(*a, **k):
+        raise subprocess.TimeoutExpired("ffprobe", 30)
+
+    monkeypatch.setattr(subprocess, "run", tarda)
+    with pytest.raises(ArchivoNoSoportado) as e:
+        inspeccionar(pdf)
+    assert e.value.barato is False
+    assert ArchivoNoSoportado("x").barato is False

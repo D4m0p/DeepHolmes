@@ -14,11 +14,13 @@ import time
 from collections import OrderedDict, deque
 from pathlib import Path
 
+import anyio
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 from starlette.datastructures import UploadFile as StarletteUploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -31,6 +33,8 @@ MARGEN_MULTIPART = 64 * 1024
 TROZO = 1024 * 1024
 VENTANA_S = 3600
 PURGA_S = 60
+PLAZO_CUERPO_S = 60
+SIMULTANEAS_POR_IP = 3
 MAX_IPS = 10_000
 MAX_CAMPO = 1024 * 1024
 
@@ -48,6 +52,8 @@ ERR_GRANDE = "El archivo supera el máximo de 20 MB. Elija uno más pequeño."
 ERR_COLA = "Hay muchas personas usando el detector; intente en un minuto"
 ERR_LIMITE = "Llegó al máximo de análisis permitidos por hora. Intente de nuevo más tarde."
 ERR_FORMULARIO = "No se recibió ningún archivo. Elija uno e intente de nuevo."
+ERR_LENTO = "La subida tardó demasiado. Intente de nuevo con una conexión más estable."
+ERR_SIMULTANEAS = "Tiene demasiados archivos subiéndose a la vez. Espere a que terminen."
 MENSAJES_HTTP = {404: "No se encontró lo que busca.", 405: "Esa acción no está permitida aquí."}
 
 
@@ -60,51 +66,76 @@ def _error(estado: int, mensaje: str) -> JSONResponse:
 
 
 class _Proteccion:
-    """ASGI puro: cabeceras de seguridad y tope de tamaño antes de analizar el cuerpo."""
+    """ASGI puro: cabeceras de seguridad, tope de tamaño, plazo de subida y subidas por IP."""
 
-    def __init__(self, app):
+    def __init__(self, app, plazo_cuerpo_s: float = PLAZO_CUERPO_S,
+                 por_ip: int = SIMULTANEAS_POR_IP):
         self.app = app
+        self.plazo = plazo_cuerpo_s
+        self.por_ip = por_ip
+        self.en_vuelo: dict[str, int] = {}
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         iniciada = False
-        excedido = False
+        corte = None            # (estado, mensaje) si se cortó la subida
 
         async def enviar(msg):
             nonlocal iniciada
-            if excedido:
-                return          # el 413 ya salió (o saldrá): se descarta lo que el framework intente
+            if corte is not None:
+                return          # el error ya salió (o saldrá): se descarta lo que el framework intente
             if msg["type"] == "http.response.start":
                 iniciada = True
                 msg = {**msg, "headers": [*msg.get("headers", []), *ENCABEZADOS.items()]}
             await send(msg)
 
         entrada = receive
+        ip = None
         if scope["method"] == "POST" and scope["path"] == "/api/analizar":
             limite = MAX_BYTES + MARGEN_MULTIPART
             declarado = dict(scope["headers"]).get(b"content-length", b"")
             if declarado.isdigit() and int(declarado) > limite:
                 return await _error(413, ERR_GRANDE)(scope, receive, enviar)
+            ip = _ip(Request(scope))
+            if self.en_vuelo.get(ip, 0) >= self.por_ip:
+                return await _error(429, ERR_SIMULTANEAS)(scope, receive, enviar)
+            self.en_vuelo[ip] = self.en_vuelo.get(ip, 0) + 1
             recibido = 0
+            fin = time.monotonic() + self.plazo
+            completo = False
 
             async def entrada():    # cuenta lo leído aunque no venga Content-Length
-                nonlocal recibido, excedido
-                msg = await receive()
+                nonlocal recibido, corte, completo
+                if completo:
+                    return await receive()
+                try:
+                    with anyio.fail_after(max(fin - time.monotonic(), 0)):
+                        msg = await receive()
+                except TimeoutError:
+                    corte = (408, ERR_LENTO)
+                    raise _Excedido from None
                 if msg["type"] == "http.request":
                     recibido += len(msg.get("body", b""))
                     if recibido > limite:
-                        excedido = True
+                        corte = (413, ERR_GRANDE)
                         raise _Excedido
+                    completo = not msg.get("more_body", False)
                 return msg
 
         try:
             await self.app(scope, entrada, enviar)
         except _Excedido:
             pass
-        if excedido and not iniciada:
-            excedido = False
-            await _error(413, ERR_GRANDE)(scope, receive, enviar)
+        finally:
+            if ip is not None:
+                self.en_vuelo[ip] -= 1
+                if self.en_vuelo[ip] <= 0:
+                    del self.en_vuelo[ip]
+        if corte is not None and not iniciada:
+            estado, mensaje = corte
+            corte = None
+            await _error(estado, mensaje)(scope, receive, enviar)
 
 
 def _tamano(n: int) -> str:
@@ -113,12 +144,19 @@ def _tamano(n: int) -> str:
 
 
 def _normalizar(ip: str) -> str:
-    """IPv6 se agrupa por /64: un solo usuario controla todo ese rango."""
+    """Quita el puerto, convierte IPv4-mapeada a IPv4 y agrupa IPv6 por /64."""
+    ip = ip.strip()
+    if ip.startswith("["):
+        ip = ip[1:].split("]", 1)[0]
+    elif ip.count(":") == 1:
+        ip = ip.split(":", 1)[0]
     try:
         dir_ = ipaddress.ip_address(ip)
     except ValueError:
         return ip
     if dir_.version == 6:
+        if dir_.ipv4_mapped is not None:
+            return str(dir_.ipv4_mapped)
         return str(ipaddress.ip_network(f"{ip}/64", strict=False))
     return ip
 
@@ -142,9 +180,11 @@ def _ip(request: Request) -> str:
 
 
 def crear_app(analizador, web_dir: Path = Path("web/app"), por_hora: int = 10,
-              cola_max: int = 4, tmp_dir: Path | None = None) -> FastAPI:
+              cola_max: int = 4, tmp_dir: Path | None = None,
+              plazo_cuerpo_s: float = PLAZO_CUERPO_S,
+              simultaneas_por_ip: int = SIMULTANEAS_POR_IP) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(_Proteccion)
+    app.add_middleware(_Proteccion, plazo_cuerpo_s=plazo_cuerpo_s, por_ip=simultaneas_por_ip)
     app.state.visitas = OrderedDict()   # ip -> instantes (monotonic) de la última hora, LRU
     app.state.pendientes = 0            # en análisis + esperando turno
     turno = asyncio.Semaphore(1)
@@ -227,6 +267,8 @@ def crear_app(analizador, web_dir: Path = Path("web/app"), por_hora: int = 10,
                 async with turno:
                     if await request.is_disconnected():
                         return _error(400, ERR_FORMULARIO)
+                    if en_limite(ip):   # otras subidas pudieron agotar la cuota mientras esperaba
+                        return _error(429, ERR_LIMITE)
                     registrar(ip)
                     registrado = True
                     resultado = await run_in_threadpool(analizador.analizar, ruta)
@@ -240,11 +282,14 @@ def crear_app(analizador, web_dir: Path = Path("web/app"), por_hora: int = 10,
         except _Excedido:
             raise
         except ArchivoNoSoportado as e:
-            if registrado:
+            if registrado and getattr(e, "barato", False):
                 devolver(ip)
             return _error(415, str(e.args[0]) if e.args else ERR_GENERICO)
         except StarletteHTTPException:
             raise
+        except ClientDisconnect:
+            log.info("el cliente cerró la conexión")
+            return _error(400, ERR_FORMULARIO)
         except Exception as e:      # noqa: BLE001 - nada del error llega al cliente ni al log
             log.error("fallo el analisis (%s)", type(e).__name__)
             return _error(500, ERR_GENERICO)

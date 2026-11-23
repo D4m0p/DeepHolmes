@@ -121,7 +121,8 @@ def test_temporal_borrado_en_exito(tmp_path, web):
 def test_cola_llena(tmp_path, web):
     libre = threading.Event()
     an = Falso(bloqueo=libre)
-    app, _, _ = hacer(tmp_path, web, an, por_hora=100, cola_max=4)
+    app, _, _ = hacer(tmp_path, web, an, por_hora=100, cola_max=4,
+                  simultaneas_por_ip=10)
     resultados = []
     with TestClient(app) as c:
         hilos = [threading.Thread(target=lambda: resultados.append(subir(c).status_code))
@@ -135,9 +136,9 @@ def test_cola_llena(tmp_path, web):
                 break
             threading.Event().wait(0.05)
         r = subir(c)
+        libre.set()
         assert r.status_code == 503
         assert r.json() == {"error": "Hay muchas personas usando el detector; intente en un minuto"}
-        libre.set()
         for h in hilos:
             h.join(10)
     assert sorted(resultados) == [200] * 4
@@ -284,7 +285,7 @@ def test_tope_de_ips(tmp_path, web, monkeypatch):
 
 
 def test_no_consume_cuota_en_413_y_415(tmp_path, web):
-    an = Falso(fallo=ArchivoNoSoportado("no"))
+    an = Falso(fallo=ArchivoNoSoportado("no", barato=True))
     app, _, _ = hacer(tmp_path, web, an, por_hora=1)
     c = TestClient(app)
     assert subir(c, b"0" * (MAX_BYTES + 1024)).status_code == 413
@@ -303,3 +304,109 @@ def test_errores_en_espanol(tmp_path, web):
         assert list(r.json()) == ["error"], r.text
         assert "detail" not in r.text.lower() and "boundary" not in r.text.lower()
     assert c.post("/api/analizar", data={"x": "1"}).status_code == 400
+
+
+def test_cuota_se_revalida_en_el_turno(tmp_path, web):
+    libre = threading.Event()
+    an = Falso(bloqueo=libre)
+    app, _, _ = hacer(tmp_path, web, an, por_hora=2, cola_max=4)
+    resultados = []
+    with TestClient(app) as c:
+        hilos = [threading.Thread(target=lambda: resultados.append(subir(c).status_code))
+                 for _ in range(3)]
+        for h in hilos:
+            h.start()
+        an.entro.acquire(timeout=10)
+        for _ in range(100):
+            if app.state.pendientes == 3:
+                break
+            threading.Event().wait(0.05)
+        libre.set()
+        for h in hilos:
+            h.join(10)
+    assert sorted(resultados) == [200, 200, 429]
+    assert len(an.rutas) == 2
+
+
+def test_tres_subidas_por_ip_como_maximo(tmp_path, web):
+    libre = threading.Event()
+    an = Falso(bloqueo=libre)
+    app, _, _ = hacer(tmp_path, web, an, por_hora=100, cola_max=10)
+    resultados = []
+    with TestClient(app) as c:
+        hilos = [threading.Thread(target=lambda: resultados.append(subir(c).status_code))
+                 for _ in range(3)]
+        for h in hilos:
+            h.start()
+        an.entro.acquire(timeout=10)
+        for _ in range(100):
+            if app.state.pendientes == 3:
+                break
+            threading.Event().wait(0.05)
+        r = subir(c)
+        libre.set()
+        for h in hilos:
+            h.join(10)
+        assert r.status_code == 429
+        assert "demasiados archivos" in r.json()["error"]
+        assert subir(c).status_code == 200      # el contador se libera al terminar
+
+
+def test_plazo_de_subida(tmp_path, web):
+    import asyncio
+
+    from dflab.app.servidor import _Proteccion
+
+    app, an, _ = hacer(tmp_path, web, plazo_cuerpo_s=0.3)
+    mensajes = []
+
+    async def correr():
+        scope = {"type": "http", "method": "POST", "path": "/api/analizar", "headers": [
+            (b"content-type", b"multipart/form-data; boundary=B"),
+            (b"content-length", b"1000")], "client": ("1.2.3.4", 1), "query_string": b"",
+            "http_version": "1.1", "scheme": "http", "server": ("t", 80), "root_path": ""}
+        primera = True
+
+        async def receive():
+            nonlocal primera
+            if primera:
+                primera = False
+                return {"type": "http.request", "body": b"--B\r\n", "more_body": True}
+            await asyncio.sleep(5)      # el cliente deja de enviar
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(m):
+            mensajes.append(m)
+
+        await app(scope, receive, send)
+
+    asyncio.run(correr())
+    assert mensajes[0]["status"] == 408
+    assert b"tard" in mensajes[1]["body"]
+    assert an.rutas == []
+
+
+def test_ipv4_mapeada_y_puertos(tmp_path, web, monkeypatch):
+    monkeypatch.setenv("DFLAB_PROXIES_CONFIABLES", "1")
+    app, _, _ = hacer(tmp_path, web, por_hora=1)
+    c = TestClient(app)
+    assert subir(c, headers={"X-Forwarded-For": "1.2.3.4:5555"}).status_code == 200
+    assert subir(c, headers={"X-Forwarded-For": "::ffff:1.2.3.4"}).status_code == 429
+    assert subir(c, headers={"X-Forwarded-For": "[2001:db8::1]:443"}).status_code == 200
+    assert subir(c, headers={"X-Forwarded-For": "2001:db8::2"}).status_code == 429
+
+
+def test_415_caro_no_devuelve_cuota(tmp_path, web):
+    an = Falso(fallo=ArchivoNoSoportado("tardó"))      # barato=False: tardó mucho en decodificar
+    app, _, _ = hacer(tmp_path, web, an, por_hora=1)
+    c = TestClient(app)
+    assert subir(c).status_code == 415
+    assert subir(c).status_code == 429
+
+
+def test_415_barato_devuelve_cuota(tmp_path, web):
+    an = Falso(fallo=ArchivoNoSoportado("no", barato=True))
+    app, _, _ = hacer(tmp_path, web, an, por_hora=1)
+    c = TestClient(app)
+    assert subir(c).status_code == 415
+    assert subir(c).status_code == 415
