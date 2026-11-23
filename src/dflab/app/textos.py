@@ -1,0 +1,144 @@
+"""Textos para el público: títulos, razones y consejos de cada resultado.
+
+Español neutro, trato de usted, sin jerga técnica. Nunca se afirma como hecho:
+se dice "parece".
+"""
+from dataclasses import dataclass
+from typing import Literal
+
+NOMBRE = "¿Real?"
+
+TITULO = {
+    "real": "Parece real",
+    "duda": "No se puede saber",
+    "generado": "Parece generado",
+}
+
+
+@dataclass
+class Razon:
+    tipo: Literal["ok", "aviso", "info"]
+    texto: str
+
+
+@dataclass
+class Hechos:
+    pista: Literal["voz", "imagen"]
+    formato: str
+    duracion_s: float | None
+    ancho: int | None
+    alto: int | None
+    comprimido_tipo_whatsapp: bool
+    calidad_jpeg: int | None
+    muestreo_hz: int | None
+    exif_camara: str | None
+
+
+def _analizado(h: Hechos) -> str:
+    if h.pista == "voz":
+        if h.duracion_s is not None:
+            return f"Analizamos: una nota de voz de {round(h.duracion_s)} segundos"
+        return "Analizamos: una nota de voz"
+    if h.ancho and h.alto:
+        return f"Analizamos: una imagen de {h.ancho} × {h.alto}"
+    return "Analizamos: una imagen"
+
+
+def _recomprimida(h: Hechos) -> bool:
+    if h.calidad_jpeg is not None and h.calidad_jpeg < 85:
+        return True
+    if h.ancho and h.alto and max(h.ancho, h.alto) <= 1600:
+        return True
+    return False
+
+
+_MOTIVOS = {
+    "corto": Razon(
+        "aviso",
+        "El audio es demasiado corto para dar una respuesta confiable. "
+        "Con una grabación más larga el resultado sería más seguro.",
+    ),
+    "desacuerdo": Razon(
+        "aviso",
+        "Las distintas partes del análisis no coinciden entre sí, "
+        "así que preferimos no inclinarnos hacia ningún lado.",
+    ),
+    "silencio": Razon(
+        "aviso",
+        "El archivo no tiene voz audible (sin voz audible: solo silencio o ruido), "
+        "por lo que no hay nada que analizar.",
+    ),
+    "sin_veredicto": Razon(
+        "aviso",
+        "Para este tipo de archivo todavía no podemos dar una respuesta confiable: "
+        "en nuestras pruebas el detector no fue lo bastante fiable.",
+    ),
+}
+
+
+def razones(h: Hechos, veredicto: str, motivo: str | None) -> list[Razon]:
+    out = [Razon("ok", _analizado(h))]
+    if h.pista == "voz":
+        out.append(Razon(
+            "info",
+            "Las voces de generadores muy recientes son difíciles de detectar "
+            "(función experimental).",
+        ))
+        if h.comprimido_tipo_whatsapp:
+            out.append(Razon(
+                "aviso",
+                "El audio parece comprimido, como el que envía WhatsApp o una llamada. "
+                "Con este tipo de audio el detector se equivoca más seguido.",
+            ))
+    else:
+        if _recomprimida(h):
+            out.append(Razon(
+                "aviso",
+                "Es una imagen recomprimida (tipo redes o WhatsApp), "
+                "lo que borra pistas y vuelve el análisis menos seguro.",
+            ))
+        if h.exif_camara:
+            out.append(Razon(
+                "info",
+                f"La imagen declara haber sido tomada con una cámara ({h.exif_camara}). "
+                "Eso no prueba que sea real: esos datos se pueden copiar o inventar.",
+            ))
+    if motivo in _MOTIVOS:
+        out.append(_MOTIVOS[motivo])
+    return out
+
+
+_CONSEJOS = {
+    ("voz", "real"): (
+        "Aunque parezca real, no tome decisiones importantes solo por un audio. "
+        "Si le piden dinero o datos, llame a la persona por otro medio y "
+        "hágale una pregunta que solo ella sabría responder."
+    ),
+    ("voz", "duda"): (
+        "No podemos confirmar si es auténtico. Llame a la persona por otro medio "
+        "(una llamada normal, por ejemplo) y pregúntele algo que solo ella sabría. "
+        "No envíe dinero ni datos hasta confirmarlo."
+    ),
+    ("voz", "generado"): (
+        "Desconfíe de este audio. Llame a la persona por otro medio, pregúntele algo "
+        "que solo ella sabría y no envíe dinero ni datos. Si es una estafa, no lo reenvíe."
+    ),
+    ("imagen", "real"): (
+        "Aunque parezca real, conviene confirmar de dónde viene. Pida el archivo "
+        "original a quien se la envió y busque la imagen en internet "
+        "(por ejemplo, con una búsqueda inversa de imágenes) para ver si aparece en otros sitios."
+    ),
+    ("imagen", "duda"): (
+        "No podemos confirmar si es auténtica. Pida el archivo original a quien se la "
+        "envió y busque la imagen en internet con una búsqueda inversa de imágenes "
+        "para ver dónde más aparece."
+    ),
+    ("imagen", "generado"): (
+        "Desconfíe de esta imagen. Pida el archivo original, busque la imagen en "
+        "internet con una búsqueda inversa y no la comparta hasta confirmar su origen."
+    ),
+}
+
+
+def consejo(pista: str, veredicto: str) -> str:
+    return _CONSEJOS[(pista, veredicto)]

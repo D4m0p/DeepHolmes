@@ -1,0 +1,103 @@
+import itertools
+
+from dflab.app.textos import NOMBRE, TITULO, Hechos, Razon, consejo, razones
+
+
+def _voz(**kw):
+    base = dict(pista="voz", formato="ogg", duracion_s=20.0, ancho=None, alto=None,
+                comprimido_tipo_whatsapp=False, calidad_jpeg=None,
+                muestreo_hz=16000, exif_camara=None)
+    base.update(kw)
+    return Hechos(**base)
+
+
+def _imagen(**kw):
+    base = dict(pista="imagen", formato="jpeg", duracion_s=None, ancho=1080, alto=1350,
+                comprimido_tipo_whatsapp=False, calidad_jpeg=95,
+                muestreo_hz=None, exif_camara=None)
+    base.update(kw)
+    return Hechos(**base)
+
+
+def _textos(rs):
+    return [r.texto for r in rs]
+
+
+def test_nombre():
+    assert NOMBRE == "¿Real?"
+
+
+def test_primera_razon_ok_con_lo_analizado():
+    r = razones(_voz(), "duda", None)[0]
+    assert r.tipo == "ok" and "nota de voz de 20 segundos" in r.texto
+    r = razones(_imagen(), "duda", None)[0]
+    assert r.tipo == "ok" and "una imagen de 1080 × 1350" in r.texto
+
+
+def test_voz_siempre_experimental():
+    for v in TITULO:
+        rs = razones(_voz(), v, None)
+        assert any(r.tipo == "info" and "experimental" in r.texto for r in rs)
+
+
+def test_whatsapp():
+    rs = razones(_voz(comprimido_tipo_whatsapp=True), "duda", None)
+    assert any(r.tipo == "aviso" and "WhatsApp" in r.texto for r in rs)
+
+
+def test_corto():
+    rs = razones(_voz(), "duda", "corto")
+    assert any("demasiado corto" in r.texto for r in rs)
+
+
+def test_desacuerdo():
+    rs = razones(_imagen(), "duda", "desacuerdo")
+    assert any("no coinciden" in r.texto for r in rs)
+
+
+def test_silencio():
+    rs = razones(_voz(), "duda", "silencio")
+    assert any(r.tipo == "aviso" and "sin voz audible" in r.texto for r in rs)
+
+
+def test_sin_veredicto():
+    rs = razones(_voz(), "duda", "sin_veredicto")
+    assert any(r.tipo == "aviso" and "todavía" in r.texto and "confiable" in r.texto
+               for r in rs)
+
+
+def test_exif_no_prueba():
+    rs = razones(_imagen(exif_camara="Canon"), "duda", None)
+    exif = [r for r in rs if "Canon" in r.texto]
+    assert exif and exif[0].tipo == "info" and "no prueba" in exif[0].texto
+
+
+def test_imagen_recomprimida():
+    for h in (_imagen(calidad_jpeg=70), _imagen(ancho=1000, alto=1600, calidad_jpeg=95)):
+        rs = razones(h, "duda", None)
+        assert any(r.tipo == "aviso" and "imagen recomprimida" in r.texto for r in rs)
+    rs = razones(_imagen(ancho=3000, alto=4000), "duda", None)
+    assert not any("recomprimida" in r.texto for r in rs)
+
+
+def test_sin_jerga():
+    prohibidas = ["AUROC", "EER", "logit", "umbral", "vos ", "tú ", "tienes"]
+    textos = list(TITULO.values())
+    for v in TITULO:
+        for p in ("voz", "imagen"):
+            textos.append(consejo(p, v))
+        for h in (_voz(comprimido_tipo_whatsapp=True), _imagen(exif_camara="Canon", calidad_jpeg=60)):
+            for m in (None, "corto", "desacuerdo", "silencio", "sin_veredicto"):
+                textos += _textos(razones(h, v, m))
+    for t in textos:
+        for p in prohibidas:
+            assert p not in t, (p, t)
+
+
+def test_consejo_todas_las_combinaciones():
+    for p, v in itertools.product(("voz", "imagen"), TITULO):
+        assert consejo(p, v).strip()
+
+
+def test_razon_dataclass():
+    assert Razon("ok", "x").tipo == "ok"
