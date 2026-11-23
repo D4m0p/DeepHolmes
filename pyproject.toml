@@ -17,3 +17,5 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+addopts = "-m 'not lento'"
+markers = ["lento: usa los modelos reales (varios segundos)"]
