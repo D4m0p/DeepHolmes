@@ -50,23 +50,27 @@ def test_search_azar():
 
 
 def test_search_canal_malo():
+    """El criterio global tolera al canal "c" (pequeño, ~77% de acierto);
+    solo la regla por canal obliga a endurecer el umbral o a apagar el veredicto."""
     rng = np.random.default_rng(2)
-    p, labels, channels = _separable(rng, 200)
-    n_b = 250                      # canal "b": al azar, con casos de sobra
-    p = np.concatenate([p, rng.uniform(size=n_b)])
-    labels = np.concatenate([labels, rng.integers(0, 2, n_b)])
-    channels = np.concatenate([channels, np.array(["b"] * n_b)])
-    mala = channels == "b"
+    n_a, n_c = 1000, 200
+    p_a = np.concatenate([rng.uniform(0.8, 1.0, n_a), rng.uniform(0.0, 0.2, n_a)])
+    y_a = np.concatenate([np.ones(n_a), np.zeros(n_a)]).astype(int)
+    y_c = np.concatenate([np.ones(n_c), np.zeros(n_c)]).astype(int)
+    # canal "c": 30% de los reales se parecen a un generado (p en 0,5..1)
+    p_c = np.where(y_c == 1, rng.uniform(0.5, 1.0, 2 * n_c),
+                   np.where(rng.uniform(size=2 * n_c) < 0.3,
+                            rng.uniform(0.5, 1.0, 2 * n_c), rng.uniform(0.0, 0.5, 2 * n_c)))
+    p = np.concatenate([p_a, p_c])
+    labels = np.concatenate([y_a, y_c])
+    channels = np.array(["a"] * (2 * n_a) + ["c"] * (2 * n_c))
     r = search_thresholds(p, p, labels, channels)
     assert r["low"] is not None or r["high"] is not None
-    for veredicto, umbral in (("generado", r["high"]), ("real", r["low"])):
-        if umbral is None:
-            continue
-        pred = np.array([decide(x, x, r["low"], r["high"]) for x in p])
-        sel = mala & (pred == veredicto)
-        if sel.sum():
-            ok = (labels[sel] == 1) if veredicto == "generado" else (labels[sel] == 0)
-            assert ok.mean() >= 0.80
+    gen = np.array([decide(x, x, r["low"], r["high"]) == "generado" for x in p])
+    en_c = gen & (channels == "c")
+    # con >= 30 casos en "c", el acierto debe ser >= 0,80 (sin la regla, high=0,50 da ~0,77)
+    assert en_c.sum() < 30 or (labels[en_c] == 1).mean() >= 0.80
+    assert r["high"] is None or r["high"] > 0.5
 
 
 def test_search_desacuerdo_abstiene():

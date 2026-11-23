@@ -259,7 +259,9 @@ def calibrar() -> dict:
     p = [platt(mod[f"fake_score_{i}"].to_numpy(), modelo["ab"][i - 1]) for i in (1, 2)]
     imagen["comprobacion_modern"] = evaluate(
         *p, mod.label.to_numpy(), mod.channel.to_numpy(), modelo["low"], modelo["high"])
-    return {"voz": voz, "imagen": imagen}
+    notas = ("abstencion: proporcion real sin ponderar; abstencion_50_50: con las clases "
+             "ponderadas al 50/50. Igual para acierto_*_sin_ponderar frente a acierto_*.")
+    return {"notas": notas, "voz": voz, "imagen": imagen}
 
 
 def resumen(cfg: dict) -> str:
@@ -267,6 +269,8 @@ def resumen(cfg: dict) -> str:
         return "-" if x is None else f"{x:.3f}"
     lineas = []
     for pista, d in cfg.items():
+        if pista == "notas":
+            continue
         act = [v for v, k in (("real", "low"), ("generado", "high")) if d[k] is not None]
         lineas.append(f"{pista}: low={f(d['low'])} high={f(d['high'])} "
                       f"veredictos activos: {', '.join(act) or 'ninguno'}")

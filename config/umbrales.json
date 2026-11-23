@@ -1,4 +1,5 @@
 {
+  "notas": "abstencion: proporcion real sin ponderar; abstencion_50_50: con las clases ponderadas al 50/50. Igual para acierto_*_sin_ponderar frente a acierto_*.",
   "voz": {
     "platt": {
       "aasist": [
