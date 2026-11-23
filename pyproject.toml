@@ -8,6 +8,9 @@ version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy", "soundfile"]
 
+[project.optional-dependencies]
+app = ["fastapi", "uvicorn", "python-multipart", "scikit-learn", "pandas", "pillow"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

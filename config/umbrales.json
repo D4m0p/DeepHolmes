@@ -1,0 +1,43 @@
+{
+  "voz": {
+    "platt": {
+      "aasist": [
+        0.2949395093611411,
+        -0.70408074801412
+      ],
+      "w2v2-aasist": [
+        0.2575745319282134,
+        -0.7812533622545486
+      ]
+    },
+    "low": 0.27,
+    "high": null,
+    "acierto_real": 0.8663077862256507,
+    "acierto_generado": null,
+    "abstencion": 0.8893113827630688,
+    "n_test": 3690
+  },
+  "imagen": {
+    "platt": {
+      "commfor384": [
+        0.47499348577111183,
+        1.696420335500332
+      ],
+      "commfor_frontier": [
+        0.3728745018593226,
+        -0.862582299346561
+      ]
+    },
+    "low": 0.5,
+    "high": 0.5,
+    "acierto_real": 0.9331709014966932,
+    "acierto_generado": 0.9515082092401679,
+    "abstencion": 0.12268370607028752,
+    "n_test": 6260,
+    "comprobacion_modern": {
+      "acierto_real": 0.9277886722805397,
+      "acierto_generado": 0.9371849745873011,
+      "abstencion": 0.21541918116199268
+    }
+  }
+}
