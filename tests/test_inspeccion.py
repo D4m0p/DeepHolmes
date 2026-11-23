@@ -1,0 +1,122 @@
+import struct
+import subprocess
+import zlib
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from dflab.app.inspeccion import (
+    ArchivoNoSoportado,
+    cargar_audio,
+    cargar_imagen,
+    inspeccionar,
+)
+from dflab.channels import _ffmpeg_path
+
+
+def _tono(ruta, dur, ar, *codec):
+    subprocess.run(
+        [_ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", f"sine=frequency=440:duration={dur}:sample_rate={ar}",
+         "-ac", "1", *codec, str(ruta)],
+        check=True,
+    )
+    return ruta
+
+
+def _imagen(tmp_path, nombre, **kw):
+    rng = np.random.default_rng(0)
+    arr = rng.integers(0, 255, (96, 128, 3), dtype=np.uint8)
+    ruta = tmp_path / nombre
+    Image.fromarray(arr).save(ruta, **kw)
+    return ruta
+
+
+def test_ogg_opus_whatsapp(tmp_path):
+    ruta = _tono(tmp_path / "a.ogg", 5, 16000, "-c:a", "libopus")
+    h = inspeccionar(ruta)
+    assert h.pista == "voz"
+    assert h.formato == "ogg/opus"
+    assert h.comprimido_tipo_whatsapp is True
+    assert h.duracion_s == pytest.approx(5, abs=0.3)
+
+
+def test_wav_limpio(tmp_path):
+    ruta = _tono(tmp_path / "a.wav", 2, 44100)
+    h = inspeccionar(ruta)
+    assert h.pista == "voz"
+    assert h.comprimido_tipo_whatsapp is False
+    assert h.muestreo_hz == 44100
+    x = cargar_audio(ruta)
+    assert x.dtype == np.float32 and x.ndim == 1
+    assert abs(len(x) - 32000) < 400
+
+
+def test_amr_8k(tmp_path):
+    ruta = _tono(tmp_path / "a.amr", 2, 8000, "-c:a", "libopencore_amrnb")
+    assert inspeccionar(ruta).comprimido_tipo_whatsapp is True
+
+
+def test_jpeg_calidad(tmp_path):
+    assert 40 <= inspeccionar(_imagen(tmp_path, "a.jpg", quality=50)).calidad_jpeg <= 60
+    assert inspeccionar(_imagen(tmp_path, "b.jpg", quality=95)).calidad_jpeg >= 90
+
+
+def test_png(tmp_path):
+    h = inspeccionar(_imagen(tmp_path, "a.png"))
+    assert h.pista == "imagen" and h.formato == "png"
+    assert h.calidad_jpeg is None
+    assert (h.ancho, h.alto) == (128, 96)
+    assert cargar_imagen(tmp_path / "a.png").mode == "RGB"
+
+
+def test_extension_falsa(tmp_path):
+    ruta = tmp_path / "x.jpg"
+    ruta.write_bytes(b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n")
+    with pytest.raises(ArchivoNoSoportado):
+        inspeccionar(ruta)
+
+
+def test_vacio(tmp_path):
+    ruta = tmp_path / "x.wav"
+    ruta.write_bytes(b"")
+    with pytest.raises(ArchivoNoSoportado):
+        inspeccionar(ruta)
+
+
+def test_nombre_con_guion(tmp_path):
+    ruta = _tono(tmp_path / "-a:b.wav", 1, 16000)
+    assert inspeccionar(ruta).pista == "voz"
+    assert len(cargar_audio(ruta)) > 15000
+
+
+def test_video_rechazado(tmp_path):
+    ruta = tmp_path / "v.mp4"
+    subprocess.run(
+        [_ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", "color=c=red:s=64x64:d=1",
+         "-f", "lavfi", "-i", "sine=duration=1", "-shortest", str(ruta)],
+        check=True,
+    )
+    with pytest.raises(ArchivoNoSoportado, match="video"):
+        inspeccionar(ruta)
+
+
+def _chunk(tipo, datos):
+    c = tipo + datos
+    return struct.pack(">I", len(datos)) + c + struct.pack(">I", zlib.crc32(c))
+
+
+def test_bomba(tmp_path):
+    ruta = tmp_path / "bomba.png"
+    ruta.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", struct.pack(">IIBBBBB", 30000, 30000, 8, 2, 0, 0, 0))
+        + _chunk(b"IDAT", zlib.compress(b"\x00" * 16))
+        + _chunk(b"IEND", b"")
+    )
+    with pytest.raises(ArchivoNoSoportado):
+        inspeccionar(ruta)
+    with pytest.raises(ArchivoNoSoportado):
+        cargar_imagen(ruta)
