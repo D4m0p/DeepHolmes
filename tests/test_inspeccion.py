@@ -187,3 +187,9 @@ def test_rechazos_baratos_y_caros(tmp_path, monkeypatch):
         inspeccionar(pdf)
     assert e.value.barato is False
     assert ArchivoNoSoportado("x").barato is False
+
+
+def test_cargar_audio_m4a_aac(tmp_path):
+    ruta = _tono(tmp_path / "a.m4a", 2, 44100, "-c:a", "aac")
+    x = cargar_audio(ruta)
+    assert len(x) > 15000

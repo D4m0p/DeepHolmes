@@ -31,7 +31,7 @@ except Exception:
     _HEIC = False
 
 _NO_SOPORTADO = (
-    "No pudimos reconocer este archivo. Suba una nota de voz (WAV, MP3, OGG, "
+    "No pudimos reconocer este archivo. Suba un audio (WAV, MP3, OGG, "
     "M4A, WebM o AMR) o una imagen (JPEG, PNG o WebP)."
 )
 

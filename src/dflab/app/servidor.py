@@ -51,8 +51,8 @@ ENCABEZADOS = {
 
 ERR_GENERICO = "Ocurrió un problema al analizar el archivo. Intente de nuevo más tarde."
 ERR_GRANDE = "El archivo supera el máximo de 20 MB. Elija uno más pequeño."
-ERR_COLA = "Hay muchas personas usando el detector; intente en un minuto"
-ERR_LIMITE = "Llegó al máximo de análisis permitidos por hora. Intente de nuevo más tarde."
+ERR_COLA = "Hay muchas personas usando el detector; intente en un minuto."
+ERR_LIMITE = "Desde su conexión (que puede compartir con otras personas) se alcanzó el máximo de análisis por hora. Intente de nuevo más tarde."
 ERR_FORMULARIO = "No se recibió ningún archivo. Elija uno e intente de nuevo."
 ERR_LENTO = "La subida tardó demasiado. Intente de nuevo con una conexión más estable."
 ERR_SIMULTANEAS = "Hay varios análisis en curso desde su conexión. Espere a que terminen e intente de nuevo."
@@ -324,6 +324,8 @@ if __name__ == "__main__":
 
     from dflab.app.analizador import Analizador
 
+    logging.basicConfig(level=logging.INFO,
+                        format="%(asctime)s %(levelname)s %(name)s %(message)s")
     raiz = Path(__file__).resolve().parents[3]
     umbrales = json.loads((raiz / "config" / "umbrales.json").read_text())
     uvicorn.run(crear_app(Analizador(umbrales), web_dir=raiz / "web" / "app"),

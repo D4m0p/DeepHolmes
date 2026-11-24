@@ -114,3 +114,26 @@ def test_exif_largo_se_trunca():
 def test_duracion_singular_y_menor_a_uno():
     assert "de 1 segundo" in razones(_voz(duracion_s=1.0), "duda", None)[0].texto
     assert "menos de un segundo" in razones(_voz(duracion_s=0.4), "duda", None)[0].texto
+
+
+def test_png_pequeno_no_es_recomprimida():
+    rs = razones(_imagen(formato="png", ancho=1024, alto=1024, calidad_jpeg=None), "duda", None)
+    assert not any("recomprimida" in r.texto for r in rs)
+
+
+def test_jpeg_recomprimida_calidades():
+    for h in (_imagen(ancho=1080, alto=1080, calidad_jpeg=95),
+              _imagen(ancho=3000, alto=3000, calidad_jpeg=60)):
+        rs = razones(h, "duda", None)
+        assert any(r.tipo == "aviso" and "recomprimida" in r.texto for r in rs)
+
+
+def test_imagen_alargada_avisa_parte_central():
+    rs = razones(_imagen(ancho=1080, alto=2400), "duda", None)
+    assert any(r.tipo == "info" and "parte central" in r.texto for r in rs)
+    rs = razones(_imagen(ancho=1000, alto=1000), "duda", None)
+    assert not any("parte central" in r.texto for r in rs)
+
+
+def test_audio_se_recibe():
+    assert razones(_voz(), "duda", None)[0].texto == "Recibimos: un audio de 20 segundos"

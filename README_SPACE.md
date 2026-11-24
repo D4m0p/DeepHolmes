@@ -5,24 +5,23 @@ colorFrom: gray
 colorTo: blue
 sdk: docker
 app_port: 7860
-license: mit
-short_description: Detector de imágenes generadas por IA, con abstención
+short_description: Detector de imágenes generadas por IA que dice cuándo no se puede saber
 ---
 
 # DeepHolmes
 
 DeepHolmes es una interfaz web que estima si una imagen fue generada por
-inteligencia artificial. Si la evidencia no alcanza para decidir, **se abstiene**
-y lo dice, en lugar de forzar una respuesta.
+inteligencia artificial. Si los dos detectores no coinciden, responde
+**"No se puede saber"** en lugar de forzar una respuesta.
 
 ## Qué es y qué no es
 
-- Es un indicio estadístico, no una prueba. Un resultado "probablemente real" no
-  garantiza autenticidad, y uno "probablemente generada" no garantiza lo contrario.
+- Es un indicio estadístico, no una prueba. Un resultado "Parece real" no
+  garantiza autenticidad, y uno "Parece generado" no garantiza lo contrario.
 - Los detectores pierden precisión con imágenes recomprimidas, reducidas o
   capturadas de pantalla, y con generadores posteriores a su entrenamiento.
 - Hoy solo se analizan imágenes; la pista de voz está desactivada porque sus
-  umbrales aún no cumplen el criterio de abstención calibrada.
+  umbrales aún no alcanzan el nivel de acierto exigido (hoy responde siempre "No se puede saber").
 - Consulte las páginas "Cómo funciona" y "Límites" de la propia aplicación.
 
 ## Privacidad (resumen)
@@ -41,5 +40,5 @@ y lo dice, en lugar de forzar una respuesta.
   `OwensLab/commfor-model-384`, licencia MIT.
 - **CommFor Frontier**: ajuste independiente (no oficial)
   `Thermostatic/community-forensics-frontier-detector-2026-08`, licencia MIT.
-- **Plantilla visual**: Kedhareswer, licencia MIT.
-- El código de DeepHolmes se distribuye bajo licencia MIT.
+- **Plantilla visual**: Kedhareswer Naidu, licencia MIT, "Copyright (c) 2026 Kedhareswer Naidu".
+- Licencia del código: por definir.

@@ -131,7 +131,7 @@
     datos.append("archivo", archivo);
     var xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/analizar");
-    xhr.timeout = 120000;
+    xhr.timeout = 660000;
     xhr.upload.onload = function () { mostrarEstado("Analizando…"); };
     xhr.onload = function () {
       terminar();

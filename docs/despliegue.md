@@ -18,6 +18,10 @@ Nada de esto se ha ejecutado: publicar es una acción pública que decide usted.
   `DFLAB_MODELOS_REPO`). Ese repositorio debe tener esta estructura:
   `commfor-384/{config.json,model.safetensors}` y
   `commfor-frontier-2026-08/{config.json,model.safetensors,calibrator.json}`.
+- Variable opcional `DFLAB_HILOS`: hilos de cálculo por detector. Por defecto
+  son los procesadores disponibles para el proceso. En el Space gratuito
+  conviene probar `DFLAB_HILOS=2` y medir el tiempo de un análisis en el paso
+  de publicación.
 - Variable opcional `DFLAB_MODELOS_DIR`: ubicación de los pesos (en la imagen
   es `/app/models`).
 

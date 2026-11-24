@@ -48,19 +48,26 @@ def _analizado(h: Hechos) -> str:
                 dur = "1 segundo"
             else:
                 dur = f"{n} segundos"
-            return f"Analizamos: un audio de {dur}"
-        return "Analizamos: un audio"
+            return f"Recibimos: un audio de {dur}"
+        return "Recibimos: un audio"
     if h.ancho and h.alto:
         return f"Analizamos: una imagen de {h.ancho} × {h.alto} píxeles"
     return "Analizamos: una imagen"
 
 
 def _recomprimida(h: Hechos) -> bool:
+    """Solo con evidencia de JPEG: un PNG pequeño puede ser original de un generador."""
+    if h.formato != "jpeg":
+        return False
     if h.calidad_jpeg is not None and h.calidad_jpeg < 85:
         return True
-    if h.ancho and h.alto and max(h.ancho, h.alto) <= 1600:
-        return True
-    return False
+    return bool(h.ancho and h.alto and max(h.ancho, h.alto) <= 1600)
+
+
+def _alargada(h: Hechos) -> bool:
+    if not (h.ancho and h.alto):
+        return False
+    return max(h.ancho, h.alto) / min(h.ancho, h.alto) > 1.5
 
 
 _MOTIVOS = {
@@ -82,7 +89,7 @@ _MOTIVOS = {
     "sin_veredicto": Razon(
         "aviso",
         "Para este tipo de archivo todavía no podemos dar una respuesta confiable: "
-        "en nuestras pruebas el detector no fue lo bastante fiable.",
+        "en nuestras pruebas el detector no fue lo bastante confiable.",
     ),
 }
 
@@ -99,7 +106,7 @@ def razones(h: Hechos, veredicto: str, motivo: str | None) -> list[Razon]:
             out.append(Razon(
                 "aviso",
                 "El audio parece comprimido, como el que envía WhatsApp o una llamada. "
-                "Con este tipo de audio los resultados son menos fiables.",
+                "Con este tipo de audio los resultados son menos confiables.",
             ))
     else:
         if _recomprimida(h):
@@ -107,6 +114,12 @@ def razones(h: Hechos, veredicto: str, motivo: str | None) -> list[Razon]:
                 "aviso",
                 "Es una imagen recomprimida (tipo redes o WhatsApp), "
                 "lo que borra pistas y vuelve el análisis menos seguro.",
+            ))
+        if _alargada(h):
+            out.append(Razon(
+                "info",
+                "Revisamos la parte central de la imagen; si lo importante está arriba "
+                "o abajo, recorte la imagen y súbala de nuevo.",
             ))
         if h.exif_camara:
             out.append(Razon(

@@ -138,7 +138,7 @@ def test_cola_llena(tmp_path, web):
         r = subir(c)
         libre.set()
         assert r.status_code == 503
-        assert r.json() == {"error": "Hay muchas personas usando el detector; intente en un minuto"}
+        assert r.json() == {"error": "Hay muchas personas usando el detector; intente en un minuto."}
         for h in hilos:
             h.join(10)
     assert sorted(resultados) == [200] * 4

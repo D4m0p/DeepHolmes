@@ -40,7 +40,12 @@ class Resultado:
 
 
 def _cargar_pista(pista: str) -> dict:
-    hilos = os.cpu_count() or 1
+    if os.environ.get("DFLAB_HILOS"):
+        hilos = int(os.environ["DFLAB_HILOS"])
+    elif hasattr(os, "sched_getaffinity"):
+        hilos = len(os.sched_getaffinity(0)) or 1
+    else:
+        hilos = os.cpu_count() or 1
     if pista == "voz":
         from dflab.detectors import OnnxDetector
         return {n: OnnxDetector(n, threads=hilos) for n in NOMBRES["voz"]}
