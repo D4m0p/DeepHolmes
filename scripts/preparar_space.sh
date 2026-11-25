@@ -22,7 +22,7 @@ if [ -n "$(ls -A "$destino")" ]; then
   exit 1
 fi
 
-# Solo código, interfaz y configuración: nada de data/, external/, results/, .superpowers/
+# Solo código, interfaz y configuración: nada de data/, external/, results/
 cp -r "$raiz/src" "$destino/src"
 mkdir -p "$destino/web"
 cp -r "$raiz/web/app" "$destino/web/app"

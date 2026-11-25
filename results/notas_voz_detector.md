@@ -1,6 +1,6 @@
 ## Voz: búsqueda de un detector mejor (2026-11-23)
 
-Para fusionar en NOTAS.md. Resumen: **tropa-voice-mini** (Apache-2.0) pasa el criterio de calibración de la interfaz con holgura en nuestras dos muestras, pero **no se puede descartar contaminación ni un atajo** (datos de entrenamiento no divulgados, separación casi perfecta). Recomendación: **no adoptar todavía; verificar primero con datos propios no vistos** (detalle al final).
+Resumen: **tropa-voice-mini** (Apache-2.0) pasa el criterio de calibración de la interfaz con holgura en nuestras dos muestras, pero **no se puede descartar contaminación ni un atajo** (datos de entrenamiento no divulgados, separación casi perfecta). Recomendación: **no adoptar todavía; verificar primero con datos propios no vistos** (detalle al final).
 
 ### Estudio de candidatos (fuentes revisadas el 2026-11-23)
 Todos los pesos de la tabla están en la organización SpeechAntiSpoofingBenchmarks (la misma de AASIST y W2V2-AASIST, con enlace al autor original). Para los dos evaluados se descargó el repositorio **oficial del autor**, no la copia.

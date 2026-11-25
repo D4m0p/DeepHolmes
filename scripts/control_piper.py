@@ -8,6 +8,7 @@ ninguna de las dos muestras contiene (no prueba ausencia de contaminación).
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -22,8 +23,8 @@ from dflab.metrics import auroc
 
 R = Path(__file__).resolve().parents[1]
 OUT = R / "data" / "control_piper"
-PIPER = "/home/damo/vault/.jarvis-app/.venv/bin/piper"
-VOCES = Path("/home/damo/vault/.jarvis-app/var/modelos/piper")
+PIPER = os.environ.get("PIPER_BIN", "piper")
+VOCES = Path(os.environ.get("PIPER_VOCES", "models/piper"))
 VOZ = ["es_MX-ald-medium", "es_ES-davefx-medium", "es_ES-sharvard-medium", "es_MX-claude-high"]
 FRASES = [
     "Buenos días, le llamo del banco para confirmar una transferencia pendiente a su nombre.",

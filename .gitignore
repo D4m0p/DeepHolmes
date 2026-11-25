@@ -3,7 +3,6 @@ data/
 external/
 models/
 logs/
-.superpowers/
 __pycache__/
 .pytest_cache/
 *.zip

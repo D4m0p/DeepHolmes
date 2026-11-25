@@ -10,7 +10,7 @@ Nada de esto se ha ejecutado: publicar es una acción pública que decide usted.
   (cabecera de Spaces; se publica como `README.md`).
 - `scripts/preparar_space.sh` arma un contexto limpio con `src/`, `web/app/`,
   `config/` y `pyproject.toml`. Nunca incluye `data/`, `external/`, `results/`
-  ni `.superpowers/`.
+  ni archivos de trabajo locales.
 - Solo se usan los detectores de imagen (CommFor-384 y CommFor Frontier). La
   pista de voz tiene umbrales `null` y sus modelos no se cargan ni se incluyen.
 - Los pesos no van en el repositorio del Space: el Dockerfile los descarga al
