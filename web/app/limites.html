@@ -34,7 +34,7 @@
 <p>Con herramientas nuevas se abstiene más, y es lo correcto. <strong>Ojo:</strong> uno de los dos detectores de imagen pudo haber visto imágenes de esos generadores durante su entrenamiento, así que estas cifras pueden ser más altas que la realidad.</p>
 <p><strong>Una advertencia importante:</strong> la calibración de imagen no incluyó generadores de 2025 (los usamos solo para comprobar). Además, en la vida real casi todo lo que la gente recibe es auténtico. En una prueba hay mitad reales y mitad generadas; en su teléfono, no. Por eso «Parece generado» puede equivocarse más seguido que en nuestras pruebas.</p>
 <h3>Voz</h3>
-<p>Ninguna regla que probamos alcanzó nuestro nivel mínimo de acierto, ni para decir «Parece real» ni «Parece generado». Por eso <strong>la voz siempre responde «No se puede saber»</strong>. Le mostramos igualmente qué notamos en el audio y qué puede hacer.</p>
+<p>El detector de voz cumplió nuestro nivel mínimo de acierto en pruebas con audios de lectura limpios y voces de dos programas de código abierto, incluso con compresión de llamadas y WhatsApp. <strong>No lo hemos probado con clonación de voz moderna ni con audios reales de redes</strong>, donde detectores parecidos fallan mucho más. Una voz clonada con un programa nuevo puede pasar por real. Solo analizamos los primeros 4 segundos del audio, y en voz no hay un segundo detector que lo contradiga. Úselo como una pista, no como una prueba.</p>
 <h3>Imágenes muy alargadas</h3>
 <p>Los detectores miran la parte central de la imagen. En imágenes muy alargadas (por ejemplo, una captura completa de pantalla de teléfono) los bordes de arriba y de abajo no se analizan. Recorte la imagen a la parte que le interesa antes de subirla.</p>
 <h3>Cuándo se pierden las pistas</h3>

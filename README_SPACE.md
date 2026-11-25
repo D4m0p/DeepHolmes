@@ -5,14 +5,14 @@ colorFrom: gray
 colorTo: blue
 sdk: docker
 app_port: 7860
-short_description: Detector de imágenes generadas por IA que dice cuándo no se puede saber
+short_description: Detector de imágenes y voces generadas por IA que dice cuándo no se puede saber
 ---
 
 # DeepHolmes
 
-DeepHolmes es una interfaz web que estima si una imagen fue generada por
-inteligencia artificial. Si los dos detectores no coinciden, responde
-**"No se puede saber"** en lugar de forzar una respuesta.
+DeepHolmes es una interfaz web que estima si una imagen o un audio con voz
+fue generado por inteligencia artificial. En imágenes, si los dos detectores no
+coinciden, responde **"No se puede saber"** en lugar de forzar una respuesta.
 
 ## Qué es y qué no es
 
@@ -20,8 +20,10 @@ inteligencia artificial. Si los dos detectores no coinciden, responde
   garantiza autenticidad, y uno "Parece generado" no garantiza lo contrario.
 - Los detectores pierden precisión con imágenes recomprimidas, reducidas o
   capturadas de pantalla, y con generadores posteriores a su entrenamiento.
-- Hoy solo se analizan imágenes; la pista de voz está desactivada porque sus
-  umbrales aún no alcanzan el nivel de acierto exigido (hoy responde siempre "No se puede saber").
+- La voz es experimental: un solo detector (tropa-voice-mini, Apache-2.0),
+  validado con audios de lectura y voces de dos programas de código abierto,
+  no con clonación de voz moderna ni con audios de redes. Analiza solo los
+  primeros 4 segundos.
 - Consulte las páginas "Cómo funciona" y "Límites" de la propia aplicación.
 
 ## Privacidad (resumen)

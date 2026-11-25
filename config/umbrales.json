@@ -2,100 +2,22 @@
   "notas": "abstencion: proporcion real sin ponderar; abstencion_50_50: con las clases ponderadas al 50/50. Igual para acierto_*_sin_ponderar frente a acierto_*.",
   "voz": {
     "platt": {
-      "aasist": [
-        0.2949395093611411,
-        -0.70408074801412
-      ],
-      "w2v2-aasist": [
-        0.2575745319282134,
-        -0.7812533622545486
+      "tropa-voice-mini": [
+        2.221791321491425,
+        2.5601495582827263
       ]
     },
-    "low": null,
-    "high": null,
-    "acierto_real": null,
-    "acierto_generado": null,
+    "low": 0.5,
+    "high": 0.5,
+    "acierto_real": 0.995,
+    "acierto_generado": 0.971,
     "acierto_real_sin_ponderar": null,
     "acierto_generado_sin_ponderar": null,
-    "abstencion": 1.0,
-    "abstencion_50_50": 0.9999999999999998,
-    "n_test": 3690,
-    "desactivado": {
-      "low": "no cumple en test",
-      "high": "no cumple en cal"
-    },
-    "por_canal": {
-      "amr_nb": {
-        "acierto_real": null,
-        "acierto_generado": null,
-        "n_real": 0,
-        "n_generado": 0,
-        "abstencion": 1.0
-      },
-      "amr_nb+loss=5": {
-        "acierto_real": null,
-        "acierto_generado": null,
-        "n_real": 0,
-        "n_generado": 0,
-        "abstencion": 1.0
-      },
-      "clean": {
-        "acierto_real": null,
-        "acierto_generado": null,
-        "n_real": 0,
-        "n_generado": 0,
-        "abstencion": 1.0
-      },
-      "g711_ulaw": {
-        "acierto_real": null,
-        "acierto_generado": null,
-        "n_real": 0,
-        "n_generado": 0,
-        "abstencion": 1.0
-      },
-      "mp3_64k": {
-        "acierto_real": null,
-        "acierto_generado": null,
-        "n_real": 0,
-        "n_generado": 0,
-        "abstencion": 1.0
-      },
-      "noise:snr=15,kind=pink": {
-        "acierto_real": null,
-        "acierto_generado": null,
-        "n_real": 0,
-        "n_generado": 0,
-        "abstencion": 1.0
-      },
-      "noise:snr=5,kind=pink": {
-        "acierto_real": null,
-        "acierto_generado": null,
-        "n_real": 0,
-        "n_generado": 0,
-        "abstencion": 1.0
-      },
-      "opus_voice": {
-        "acierto_real": null,
-        "acierto_generado": null,
-        "n_real": 0,
-        "n_generado": 0,
-        "abstencion": 1.0
-      },
-      "opus_voice:bitrate=12000": {
-        "acierto_real": null,
-        "acierto_generado": null,
-        "n_real": 0,
-        "n_generado": 0,
-        "abstencion": 1.0
-      },
-      "resample_8k": {
-        "acierto_real": null,
-        "acierto_generado": null,
-        "n_real": 0,
-        "n_generado": 0,
-        "abstencion": 1.0
-      }
-    }
+    "abstencion": 0.0,
+    "abstencion_50_50": 0.0,
+    "n_test": 3640,
+    "desactivado": {},
+    "fuente": "results/notas_voz_verificacion.md: Platt ajustado en cal (HISPASpoof+VoxENES), umbrales 0,5/0,5, verificado sin reajuste en data/voz_verificacion (154 reales, 210 sintéticas, 10 canales); no probado con clonación de voz ni audio de redes."
   },
   "imagen": {
     "platt": {

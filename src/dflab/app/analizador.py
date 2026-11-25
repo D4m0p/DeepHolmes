@@ -1,7 +1,7 @@
 """Analizador: inspección, detectores, regla de abstención y textos en un `Resultado`.
 
 Los puntajes que entran a Platt son los mismos que se guardaron al calibrar
-(results/*_scores.csv): en voz, `fake_score` de `OnnxDetector.score`; en imagen,
+(results/*_scores.csv): en voz, `fake_score` de `TorchDetector.score` (un solo detector, tropa-voice-mini); en imagen,
 el logit crudo de `.logits` (sin sumar `bias`, que solo se usa para `p_fake`).
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ FS = 16000
 MIN_SEGUNDOS = 2.0
 MIN_RMS = 1e-4
 VENTANA = 64600     # igual a dflab.detectors.WINDOW: solo se analiza la primera ventana
-NOMBRES = {"voz": ("aasist", "w2v2-aasist"), "imagen": ("commfor384", "commfor_frontier")}
+NOMBRES = {"voz": ("tropa-voice-mini",), "imagen": ("commfor384", "commfor_frontier")}
 
 
 @dataclass
@@ -47,8 +47,8 @@ def _cargar_pista(pista: str) -> dict:
     else:
         hilos = os.cpu_count() or 1
     if pista == "voz":
-        from dflab.detectors import OnnxDetector
-        return {n: OnnxDetector(n, threads=hilos) for n in NOMBRES["voz"]}
+        from dflab.detectors_ssl import TorchDetector
+        return {n: TorchDetector(n, threads=min(hilos, 4)) for n in NOMBRES["voz"]}
     from dflab.image_detectors import CommFor384, CommForFrontier
     return {"commfor384": CommFor384(threads=hilos),
             "commfor_frontier": CommForFrontier(threads=hilos)}
@@ -110,4 +110,4 @@ class Analizador:
             else:
                 puntaje = det.logits([entrada])
             ps.append(float(platt(puntaje, tuple(cfg["platt"][nombre]))[0]))
-        return ps[0], ps[1]
+        return ps[0], ps[-1]     # voz usa un solo detector: p1 = p2

@@ -99,9 +99,16 @@ def razones(h: Hechos, veredicto: str, motivo: str | None) -> list[Razon]:
     if h.pista == "voz":
         out.append(Razon(
             "info",
-            "Esta función es experimental: las voces de generadores muy nuevos "
-            "son difíciles de detectar.",
+            "Esta función es experimental: la probamos con voces de programas de código "
+            "abierto y con audios de lectura, no con clonación de voz moderna ni con "
+            "audios de redes. Las voces de generadores muy nuevos pueden pasar por reales.",
         ))
+        if h.duracion_s is not None and h.duracion_s > 4.1:
+            out.append(Razon(
+                "info",
+                "Analizamos solo los primeros 4 segundos del audio. "
+                "Si lo importante viene después, recórtelo y súbalo de nuevo.",
+            ))
         if h.comprimido_tipo_whatsapp:
             out.append(Razon(
                 "aviso",

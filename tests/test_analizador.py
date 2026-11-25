@@ -11,9 +11,9 @@ from scipy.special import expit, logit
 from dflab.app.analizador import Analizador, Resultado
 
 UMBRALES = {
-    pista: {"low": 0.3, "high": 0.7, "platt": {a: [1.0, 0.0], b: [1.0, 0.0]}}
-    for pista, (a, b) in {"voz": ("aasist", "w2v2-aasist"),
-                          "imagen": ("commfor384", "commfor_frontier")}.items()
+    pista: {"low": 0.3, "high": 0.7, "platt": {n: [1.0, 0.0] for n in nombres}}
+    for pista, nombres in {"voz": ("tropa-voice-mini",),
+                           "imagen": ("commfor384", "commfor_frontier")}.items()
 }
 
 
@@ -38,7 +38,7 @@ class FalsoImagen:
 
 
 def _dets(v1=0.9, v2=0.9, i1=0.9, i2=0.9, bias=0.0):
-    return {"aasist": FalsoVoz(v1), "w2v2-aasist": FalsoVoz(v2),
+    return {"tropa-voice-mini": FalsoVoz(v1),
             "commfor384": FalsoImagen(i1), "commfor_frontier": FalsoImagen(i2, bias)}
 
 
@@ -68,7 +68,7 @@ def test_audio_corto(tmp_path):
     r = Analizador(UMBRALES, dets).analizar(_wav(tmp_path / "a.wav", 1))
     assert r.veredicto == "duda"
     assert "demasiado corto" in _textos(r)
-    assert dets["aasist"].llamadas == 0 and dets["w2v2-aasist"].llamadas == 0
+    assert dets["tropa-voice-mini"].llamadas == 0
 
 
 def test_audio_silencio(tmp_path):
@@ -76,7 +76,7 @@ def test_audio_silencio(tmp_path):
     r = Analizador(UMBRALES, dets).analizar(_wav(tmp_path / "a.wav", 5, amp=0.0))
     assert r.veredicto == "duda"
     assert "sin voz audible" in _textos(r)
-    assert dets["aasist"].llamadas == 0
+    assert dets["tropa-voice-mini"].llamadas == 0
 
 
 def test_imagen_generada(tmp_path):
@@ -104,13 +104,27 @@ def test_sin_umbrales_no_corre_detectores(tmp_path):
     r = Analizador(umb, dets).analizar(_wav(tmp_path / "a.wav", 5))
     assert r.veredicto == "duda"
     assert "todavía no podemos" in _textos(r)
-    assert dets["aasist"].llamadas == 0
+    assert dets["tropa-voice-mini"].llamadas == 0
 
 
 def test_voz_experimental(tmp_path):
     r = Analizador(UMBRALES, _dets(v1=0.9, v2=0.9)).analizar(_wav(tmp_path / "a.wav", 5))
     assert r.experimental is True
     assert r.veredicto == "generado"
+
+
+def test_voz_un_solo_detector_nunca_hay_desacuerdo(tmp_path):
+    for p, esperado in ((0.05, "real"), (0.5, "duda"), (0.95, "generado")):
+        r = Analizador(UMBRALES, _dets(v1=p)).analizar(_wav(tmp_path / "a.wav", 5))
+        assert r.veredicto == esperado, p
+        assert "no coinciden" not in _textos(r)
+
+
+def test_voz_larga_avisa_que_solo_se_analizan_4_segundos(tmp_path):
+    larga = Analizador(UMBRALES, _dets()).analizar(_wav(tmp_path / "l.wav", 10))
+    corta = Analizador(UMBRALES, _dets()).analizar(_wav(tmp_path / "c.wav", 3))
+    assert "primeros 4 segundos" in _textos(larga)
+    assert "primeros 4 segundos" not in _textos(corta)
 
 
 def test_imagen_real(tmp_path):
@@ -143,7 +157,7 @@ def test_voz_puntaje_es_fake_score_de_score(tmp_path):
         Analizador(UMBRALES, dets).analizar(_wav(tmp_path / "a.wav", 5))
     finally:
         m.platt = original
-    assert visto == pytest.approx([float(logit(0.8))] * 2)
+    assert visto == pytest.approx([float(logit(0.8))])
 
 
 def test_a_dict_serializable_sin_rutas(tmp_path):

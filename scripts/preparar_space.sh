@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Arma un contexto de construcción limpio para el Space de DeepHolmes.
 # Uso: scripts/preparar_space.sh [--local] [DESTINO]
-#   --local   copia los pesos de imagen desde models/ (construcción local);
+#   --local   copia los pesos de imagen y voz desde models/ (construcción local);
 #             sin esto, el Dockerfile los descarga de DFLAB_MODELOS_REPO.
 # Sin DESTINO crea un directorio temporal y lo imprime. No publica nada.
 set -euo pipefail
@@ -39,6 +39,10 @@ if [ "$local_modelos" = 1 ]; then
     for f in config.json model.safetensors calibrator.json; do
       [ -f "$raiz/models/$m/$f" ] && cp "$raiz/models/$m/$f" "$destino/modelos/$m/$f"
     done
+  done
+  mkdir -p "$destino/modelos/tropa-voice-mini"
+  for f in config.json serving_head.json model.safetensors; do
+    cp "$raiz/models/tropa-voice-mini/$f" "$destino/modelos/tropa-voice-mini/$f"
   done
 else
   touch "$destino/modelos/.vacio"

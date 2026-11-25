@@ -19,26 +19,25 @@
 <li><strong>Lo revisamos por fuera.</strong> Miramos el tipo de archivo y datos básicos: la duración de un audio, si está comprimido como los de WhatsApp o una llamada, si una imagen fue reducida o recomprimida. Si hay algo que le quita fiabilidad al análisis, se lo advertimos entre las razones.</li>
 <li><strong>Con una imagen, la analizamos.</strong> Usamos dos detectores distintos sobre la parte central de la imagen.</li>
 <li><strong>Los dos detectores miran lo mismo por separado.</strong> Si van claramente en sentidos opuestos, le decimos «No se puede saber» en lugar de elegir uno.</li>
-<li><strong>Con audio, hoy no hay veredicto.</strong> Revisamos el formato, la duración y la compresión y le decimos qué puede hacer. Los detectores de voz están apagados hasta que sean confiables (más abajo explicamos por qué).</li>
+<li><strong>Con audio, usamos un solo detector y es experimental.</strong> Analizamos los primeros 4 segundos del audio, y también revisamos el formato, la duración y la compresión. Más abajo explicamos qué probamos y qué no.</li>
 <li><strong>Borramos el archivo.</strong> Se elimina apenas termina el análisis, incluso si algo falla.</li>
 </ol>
-<p class="leve">Los pasos 2 y 3 se aplican hoy a imágenes. Un audio de menos de 2 segundos es demasiado corto para opinar.</p>
+<p class="leve">Con audio hay un solo detector, así que no hay contradicción entre detectores. Un audio de menos de 2 segundos es demasiado corto para opinar.</p>
 
 <h2>Las tres respuestas posibles</h2>
 <div class="tarjeta"><h3>Parece real</h3><p>En conjunto, los detectores no encontraron señales de generación artificial. Es una pista a favor, no una garantía.</p></div>
-<div class="tarjeta"><h3>No se puede saber</h3><p>Los dos detectores se contradicen, el audio es muy corto o no tiene voz, o se trata de voz, para la que hoy no damos veredicto. Es una respuesta honesta, no un fallo: en ese caso conviene verificar por otra vía.</p></div>
+<div class="tarjeta"><h3>No se puede saber</h3><p>En una imagen, los dos detectores se contradicen; o el audio es muy corto o no tiene voz. Es una respuesta honesta, no un fallo: en ese caso conviene verificar por otra vía.</p></div>
 <div class="tarjeta"><h3>Parece generado</h3><p>En conjunto, los detectores encontraron señales típicas de imágenes creadas por inteligencia artificial. Puede equivocarse: lea <a href="limites.html">los límites</a>.</p></div>
 <p>Nunca decimos «es falso» ni «es auténtico». Decimos «parece», porque eso es lo que podemos sostener.</p>
 
 <h2 id="voz">Por qué la voz es experimental</h2>
-<p>Medimos nuestros detectores de voz con grabaciones reales y generadas, también pasadas por compresión de llamadas y de WhatsApp. Ninguna regla alcanzó el nivel de acierto que nos exigimos, así que los dejamos apagados: <strong>hoy la voz siempre responde «No se puede saber»</strong>, sin pasar por ellos. Le mostramos qué notamos en el archivo y qué puede hacer, como llamar a la persona por otra vía. Cuando esto mejore, lo diremos aquí.</p>
+<p>Probamos el detector de voz con grabaciones reales y generadas, también pasadas por compresión de llamadas y de WhatsApp, y cumplió el nivel de acierto que nos exigimos en esas pruebas. Pero esas pruebas son estrechas: usamos audios de lectura limpios y voces de dos programas de código abierto. <strong>No lo probamos con clonación de voz moderna ni con audios reales de redes sociales</strong>, y en pruebas públicas con ese tipo de audio detectores parecidos fallan mucho más. Una voz clonada con un programa nuevo puede pasar por real. Por eso la voz sigue marcada como experimental y, aunque diga «Parece real», conviene verificar por otra vía. Solo analizamos los primeros 4 segundos del audio.</p>
 
 <h2 id="licencias">Qué detectores usamos y sus licencias</h2>
-<p>Todos son de código abierto con licencia MIT.</p>
-<h3>Voz (apagados por ahora)</h3>
+<p>Todos son de código abierto: los de imagen con licencia MIT y el de voz con licencia Apache 2.0.</p>
+<h3>Voz</h3>
 <ul>
-<li><strong>AASIST</strong> (<a href="https://github.com/clovaai/aasist" rel="noopener noreferrer">código público</a>) · licencia MIT.</li>
-<li><strong>W2V2-AASIST</strong> · licencia MIT.</li>
+<li><strong>tropa-voice-mini</strong> (<a href="https://huggingface.co/wasitaigeneratedcom/ai-voice-detector-small" rel="noopener noreferrer">modelo público</a>, de wasitaigenerated.com) · licencia Apache 2.0.</li>
 </ul>
 <h3>Imagen</h3>
 <ul>
