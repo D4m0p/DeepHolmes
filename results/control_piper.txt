@@ -1,0 +1,30 @@
+
+== tropa-voice-mini: reales n=76 (media -3.51, max -2.50); Piper n=48 (media 1.30, min -3.61)
+AUROC Piper vs reales VoxENES (test): 0.985; Piper con score > max(real): 46/48; score>0: 29/48
+Platt (VoxENES cal, clean): Piper marcado generado (p>=0,5): 46/48; reales marcadas generado: 3/76
+voz
+es_ES-davefx-medium      12
+es_ES-sharvard-medium    10
+es_MX-ald-medium         12
+es_MX-claude-high        12
+                       count  mean   min   max
+voz                                           
+es_ES-davefx-medium       12 -0.96 -2.29  1.78
+es_ES-sharvard-medium     12 -1.23 -3.61  2.54
+es_MX-ald-medium          12  3.64  3.60  3.69
+es_MX-claude-high         12  3.73  3.69  3.75
+
+== mms300m-antideepfake: reales n=76 (media -7.39, max -5.50); Piper n=48 (media 2.33, min -6.97)
+AUROC Piper vs reales VoxENES (test): 0.994; Piper con score > max(real): 44/48; score>0: 32/48
+Platt (VoxENES cal, clean): Piper marcado generado (p>=0,5): 41/48; reales marcadas generado: 0/76
+voz
+es_ES-davefx-medium       6
+es_ES-sharvard-medium    11
+es_MX-ald-medium         12
+es_MX-claude-high        12
+                       count  mean   min   max
+voz                                           
+es_ES-davefx-medium       12 -4.05 -6.97  0.94
+es_ES-sharvard-medium     12 -0.00 -4.31  3.28
+es_MX-ald-medium          12  6.85  6.69  7.10
+es_MX-claude-high         12  6.51  6.31  6.94

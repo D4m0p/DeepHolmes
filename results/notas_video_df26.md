@@ -1,0 +1,8 @@
+## Pista de video (DF26) - estado 2026-11-23: BLOQUEADA por acceso
+
+- `list_repo_files('DF26/DF26')` funciona sin sesión (3830 archivos), y README.md y LICENSE.md se descargan, pero los videos devuelven 401 ("gated repo"). Hace falta que el usuario inicie sesión y acepte los términos; no hay token en esta máquina. No se descargó ningún video.
+- Contenido: 271 reales (OpenVid-1M, MAVOS-DD, TalkingCelebs) y 2.420 falsos, 1280x720 H.264, ~5 s. Diez generadores: abiertos Hunyuan 1.5, LTX 2.3, Wan 2.2 (I2V y T2V, 271 c/u) y comerciales Grok Imagine, Kling 3.0, Veo 3.1, Wan 2.6 (solo I2V, ~200 c/u). También hay 4 fotogramas por clip (`frames/`) y `metadata/videos.csv`.
+- Licencia (evaluación solamente): prohíbe entrenar, calibrar, fijar umbrales o seleccionar modelos con el subconjunto de generadores comerciales; sin redistribución; sin uso para modelos generativos. Implicación metodológica: el umbral τ de la mitad `cal` NO puede fijarse con los generadores comerciales. Debe fijarse con los reales + generadores abiertos (o con datos externos), y los comerciales se usan solo para evaluar.
+- Acceso: formulario con nombre, afiliación institucional, correo institucional, uso previsto y cuatro casillas; aprobación automática, pero queda ligado a una cuenta nominal y puede revocarse si los datos son falsos.
+- Líneas base publicadas (AUROC video-nivel, FF++ sin ajuste): mejor GenD-PE 72,7 de media; Effort 40,9; varios detectores bajo 50 en comerciales. Sirven de referencia para lo que se mida aquí.
+- Pendiente tras el acceso: submuestra estratificada, `video_channels.py`, `eval_video.py`, línea base con commfor384/commfor_frontier sobre fotogramas, GenD-PE si su licencia lo permite.
