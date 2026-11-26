@@ -23,6 +23,21 @@ Nada de esto se ha ejecutado: publicar es una acción pública que decide usted.
 - Variable opcional `DFLAB_MODELOS_DIR`: ubicación de los pesos (en la imagen
   es `/app/models`).
 
+## Verificado con Cloudflare Tunnel (2026-11-26, deepholmes.alnas.dev)
+
+- **Cabeceras lentas:** Cloudflare corta la conexión a los ~15 s.
+- **Cuerpo lento:** Cloudflare retiene la subida en su borde y no abre conexión
+  al servidor hasta tenerla completa (0 conexiones al origen con 5 subidas
+  lentas abiertas). El origen no queda ocupado; las conexiones lentas las
+  absorbe Cloudflare.
+- **IP del cliente:** Cloudflare añade la IP real al final de
+  `X-Forwarded-For` (una IP falsa del cliente queda a la izquierda), así que
+  `DFLAB_PROXIES_CONFIABLES=1` es correcto y el cupo por IP no se evade.
+- El contenedor solo escucha en `127.0.0.1`: la única entrada es el túnel.
+
+Los puntos siguientes siguen valiendo si se cambia de proveedor (Hugging Face,
+Oracle u otro): hay que repetir estas pruebas contra el nuevo.
+
 ## Requisitos a verificar antes de abrir al público
 
 1. **Proxy con tiempos límite y límite de conexiones.** Uvicorn por sí solo no
