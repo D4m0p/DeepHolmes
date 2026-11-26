@@ -2,7 +2,7 @@
 # Arma un contexto de construcción limpio para el Space de DeepHolmes.
 # Uso: scripts/preparar_space.sh [--local] [DESTINO]
 #   --local   copia los pesos de imagen y voz desde models/ (construcción local);
-#             sin esto, el Dockerfile los descarga de DFLAB_MODELOS_REPO.
+#             sin esto, el Dockerfile los descarga de los repositorios de sus autores.
 # Sin DESTINO crea un directorio temporal y lo imprime. No publica nada.
 set -euo pipefail
 

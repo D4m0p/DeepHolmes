@@ -1,11 +1,9 @@
 # DeepHolmes para un Space de Hugging Face (sdk: docker, app_port: 7860).
-# Los pesos de imagen se descargan al construir desde un repositorio de modelos
-# (--build-arg DFLAB_MODELOS_REPO=usuario/repo) o se copian de modelos/ del
-# contexto (construcción local; ver scripts/preparar_space.sh). Incluye el
-# detector de voz tropa-voice-mini (Apache-2.0, ~1,2 GB).
+# Los pesos se descargan al construir desde los repositorios de sus autores, fijados
+# a una revisión exacta (src/dflab/modelos_origen.py), o se copian de modelos/ del
+# contexto si están ahí (construcción local; ver scripts/preparar_space.sh).
+# Incluye el detector de voz tropa-voice-mini (Apache-2.0, ~1,2 GB).
 FROM python:3.12-slim
-
-ARG DFLAB_MODELOS_REPO=""
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -24,15 +22,13 @@ RUN pip install \
     onnxruntime==1.31.0 timm==1.0.31 safetensors==0.8.0 transformers==5.20.2 \
     static-ffmpeg==3.0 huggingface_hub==2.2.0
 
-# Pesos: descarga (solo los archivos necesarios) o copia local
+# Pesos: copia local si existe; lo que falte se descarga del autor (revisión fija)
 COPY modelos/ /tmp/modelos-local/
+COPY src/dflab/modelos_origen.py /tmp/modelos_origen.py
 RUN mkdir -p /app/models && \
-    if [ -n "$DFLAB_MODELOS_REPO" ]; then \
-      python -c "import os; from huggingface_hub import snapshot_download; snapshot_download(os.environ['DFLAB_MODELOS_REPO'], local_dir='/app/models', allow_patterns=['commfor-384/config.json','commfor-384/model.safetensors','commfor-frontier-2026-08/config.json','commfor-frontier-2026-08/model.safetensors','commfor-frontier-2026-08/calibrator.json','tropa-voice-mini/config.json','tropa-voice-mini/serving_head.json','tropa-voice-mini/model.safetensors'])" ; \
-    else \
-      cp -r /tmp/modelos-local/. /app/models/ && rm -f /app/models/.vacio ; \
-    fi && \
-    rm -rf /tmp/modelos-local && \
+    cp -r /tmp/modelos-local/. /app/models/ && rm -f /app/models/.vacio && \
+    python /tmp/modelos_origen.py /app/models && \
+    rm -rf /tmp/modelos-local /tmp/modelos_origen.py /app/models/*/.cache && \
     test -f /app/models/commfor-384/model.safetensors && \
     test -f /app/models/commfor-frontier-2026-08/model.safetensors && \
     test -f /app/models/tropa-voice-mini/model.safetensors

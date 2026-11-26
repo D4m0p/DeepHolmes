@@ -11,13 +11,11 @@ Nada de esto se ha ejecutado: publicar es una acción pública que decide usted.
 - `scripts/preparar_space.sh` arma un contexto limpio con `src/`, `web/app/`,
   `config/` y `pyproject.toml`. Nunca incluye `data/`, `external/`, `results/`
   ni archivos de trabajo locales.
-- Solo se usan los detectores de imagen (CommFor-384 y CommFor Frontier). La
-  pista de voz tiene umbrales `null` y sus modelos no se cargan ni se incluyen.
+- Detectores: imagen (CommFor-384 y CommFor Frontier) y voz (tropa-voice-mini).
 - Los pesos no van en el repositorio del Space: el Dockerfile los descarga al
-  construir desde un repositorio de modelos de Hugging Face (argumento
-  `DFLAB_MODELOS_REPO`). Ese repositorio debe tener esta estructura:
-  `commfor-384/{config.json,model.safetensors}` y
-  `commfor-frontier-2026-08/{config.json,model.safetensors,calibrator.json}`.
+  construir desde los repositorios de sus autores, fijados a una revisión exacta
+  (`src/dflab/modelos_origen.py`; verificados idénticos byte a byte a los
+  evaluados). No hace falta token: los tres son públicos.
 - Variable opcional `DFLAB_HILOS`: hilos de cálculo por detector. Por defecto
   son los procesadores disponibles para el proceso. En el Space gratuito
   conviene probar `DFLAB_HILOS=2` y medir el tiempo de un análisis en el paso
@@ -61,24 +59,16 @@ Nada de esto se ha ejecutado: publicar es una acción pública que decide usted.
 
 ## Pasos para publicar (los ejecuta usted)
 
-1. Suba los pesos a un repositorio de modelos de Hugging Face (público o
-   privado) con la estructura indicada arriba. Anote su identificador
-   (`usuario/repositorio`). Si es privado, necesitará un token de lectura en
-   la construcción.
-2. En huggingface.co cree un Space nuevo: SDK **Docker**, hardware **CPU
-   basic**, visibilidad según prefiera.
-3. En los ajustes del Space, sección "Variables and secrets":
-   - Variable de construcción `DFLAB_MODELOS_REPO` = `usuario/repositorio`
-     (Spaces la pasa como argumento de construcción).
+1. En huggingface.co cree un Space nuevo: SDK **Docker**, hardware **CPU
+   basic**, visibilidad privada hasta terminar las pruebas.
+2. En los ajustes del Space, sección "Variables and secrets":
    - Variable `DFLAB_PROXIES_CONFIABLES` = el valor que determinó en el punto 2.
-   - Si el repositorio de modelos es privado, un secreto `HF_TOKEN` de solo
-     lectura (el Dockerfile actual no lo usa aún: habría que añadirlo).
-4. Prepare el contexto: `scripts/preparar_space.sh /ruta/vacia`. Es un
+3. Prepare el contexto: `scripts/preparar_space.sh /ruta/vacia`. Es un
    directorio nuevo; el script no publica nada.
-5. Inicialice un repositorio git en ese directorio, añada el remoto del Space
+4. Inicialice un repositorio git en ese directorio, añada el remoto del Space
    (`https://huggingface.co/spaces/USUARIO/NOMBRE`) y haga `git push`. Spaces
    construye la imagen y arranca el servicio en el puerto 7860.
-6. Antes de difundir la dirección, repita las pruebas de los puntos 1 y 2
+5. Antes de difundir la dirección, repita las pruebas de los puntos 1 y 2
    contra el Space real y suba una imagen de `data/images` para comprobar el
    tiempo de respuesta.
 
