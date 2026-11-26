@@ -3,6 +3,7 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
+license = "Apache-2.0"
 name = "dflab"
 version = "0.1.0"
 requires-python = ">=3.10"

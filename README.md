@@ -48,4 +48,6 @@ calibración sale de otros conjuntos y de una verificación independiente propia
 - CommunityForensics (código y pesos oficiales), licencia MIT, y su ajuste de 2026 (MIT).
 - Plantilla visual de Kedhareswer Naidu, licencia MIT.
 
-Este repositorio todavía no declara una licencia propia.
+## Licencia
+
+El código de este repositorio se distribuye bajo la licencia Apache 2.0 (ver `LICENSE`). Los pesos de los modelos y los conjuntos de datos de terceros conservan sus propias licencias, indicadas arriba.
