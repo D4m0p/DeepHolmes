@@ -227,6 +227,7 @@ def test_estaticos_y_cabeceras(tmp_path, web):
     for resp in (r, subir(c), c.get("/no-existe")):
         assert resp.headers["x-content-type-options"] == "nosniff"
         assert resp.headers["referrer-policy"] == "no-referrer"
+        assert resp.headers["cache-control"] == "no-cache"
         csp = resp.headers["content-security-policy"]
         assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
 

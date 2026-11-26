@@ -22,6 +22,7 @@ html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+[tabindex="-1"]:focus-visible { outline: none; }   /* títulos que reciben el foco por código (lectores de pantalla): sin recuadro */
 .wrap { max-width: 1220px; margin: 0 auto; padding: 0 32px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .salto { position: absolute; left: 12px; top: -60px; background: var(--cream); color: var(--on-cream); padding: 8px 14px; border-radius: 99px; z-index: 10; }

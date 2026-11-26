@@ -28,7 +28,7 @@
 <li>el veredicto entregado;</li>
 <li>la hora del análisis.</li>
 </ul>
-<p><strong>Nunca</strong> guardamos el archivo, su nombre ni su dirección IP en nuestros registros. El proveedor donde se aloja el servicio puede llevar sus propios registros de acceso, que no controlamos.</p>
+<p><strong>Nunca</strong> guardamos el archivo, su nombre ni su dirección IP en nuestros registros. Para llegar a nuestro servidor, la conexión pasa por Cloudflare: su archivo viaja cifrado hasta Cloudflare y de ahí a nuestro servidor. Cloudflare puede llevar sus propios registros de acceso, que no controlamos.</p>
 
 <h2>Límite de uso</h2>
 <p>Para evitar abusos permitimos 10 análisis por hora desde una misma conexión. Para contarlos, la dirección se mantiene solo en la memoria del servidor hasta que pasa una hora desde su último análisis; se descarta la próxima vez que el servidor limpia su memoria (las direcciones IPv6 se agrupan por rango) y no se escribe en nuestros registros.</p>

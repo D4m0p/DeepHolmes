@@ -43,6 +43,8 @@ MAX_CAMPO = 1024 * 1024
 ENCABEZADOS = {
     b"x-content-type-options": b"nosniff",
     b"referrer-policy": b"no-referrer",
+    # sin esto, Cloudflare guarda CSS/JS hasta 4 h y una actualización no se ve; no-cache = revalidar con ETag
+    b"cache-control": b"no-cache",
     b"content-security-policy": (
         b"default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
         b"font-src https://fonts.gstatic.com; img-src 'self' data: blob:; "
