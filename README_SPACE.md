@@ -5,6 +5,7 @@ colorFrom: gray
 colorTo: blue
 sdk: docker
 app_port: 7860
+license: apache-2.0
 short_description: Detector de imágenes y voces generadas por IA que dice cuándo no se puede saber
 ---
 
