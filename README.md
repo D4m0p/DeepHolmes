@@ -22,7 +22,7 @@ Es una ayuda, no una prueba. Nunca dice «es falso» o «es auténtico»: dice �
 | Pista | Detectores | Estado |
 |---|---|---|
 | Imagen | CommunityForensics-384 y un ajuste independiente de 2026 | Veredicto activo; abstención cuando discrepan o la evidencia es débil. |
-| Voz | tropa-voice-mini (Apache-2.0) | Experimental. Validada con audios de lectura y dos TTS de código abierto, incluso con compresión de llamadas. **No** probada con clonación de voz moderna ni con audio de redes. Solo analiza los primeros 4 segundos. |
+| Voz | tropa-voice-mini (Apache-2.0) | Experimental. Validada con audios de lectura y dos TTS de código abierto, incluso con compresión de llamadas. Con OpenVoice v2 (clonación y conversión de voz humana real) marcó 120 de 120 clones; ver `results/vv_clon_informe.md`. **No** probada con audio real de redes. Solo analiza los primeros 4 segundos. |
 | Video | (ninguno) | Sin veredicto. Con DF26, los detectores de imagen sobre fotogramas dieron 24 % de falsos positivos en reales: no alcanzan. Ver `results/df26_informe.md`. |
 
 ## Ejecutar
