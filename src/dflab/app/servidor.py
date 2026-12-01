@@ -46,9 +46,13 @@ ENCABEZADOS = {
     # sin esto, Cloudflare guarda CSS/JS hasta 4 h y una actualización no se ve; no-cache = revalidar con ETag
     b"cache-control": b"no-cache",
     b"content-security-policy": (
+        # cloudflareinsights: Web Analytics de Cloudflare (sin cookies), que el túnel inyecta;
+        # decisión del usuario 2026-11-30, mencionada en privacidad.html
         b"default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
         b"font-src https://fonts.gstatic.com; img-src 'self' data: blob:; "
-        b"connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"),
+        b"script-src 'self' https://static.cloudflareinsights.com; "
+        b"connect-src 'self' https://cloudflareinsights.com; "
+        b"frame-ancestors 'none'; base-uri 'none'; form-action 'self'"),
 }
 
 ERR_GENERICO = "Ocurrió un problema al analizar el archivo. Intente de nuevo más tarde."

@@ -44,4 +44,4 @@ coinciden, responde **"No se puede saber"** en lugar de forzar una respuesta.
 - **CommFor Frontier**: ajuste independiente (no oficial)
   `Thermostatic/community-forensics-frontier-detector-2026-08`, licencia MIT.
 - **Plantilla visual**: Kedhareswer Naidu, licencia MIT, "Copyright (c) 2026 Kedhareswer Naidu".
-- Licencia del código: por definir.
+- Código de DeepHolmes: Copyright 2026 D4m0p, licencia Apache-2.0 (ver LICENSE y NOTICE).

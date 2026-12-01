@@ -230,6 +230,8 @@ def test_estaticos_y_cabeceras(tmp_path, web):
         assert resp.headers["cache-control"] == "no-cache"
         csp = resp.headers["content-security-policy"]
         assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
+        assert "script-src 'self' https://static.cloudflareinsights.com;" in csp
+        assert "'unsafe-inline'" not in csp
 
 
 def test_sin_web_dir(tmp_path):

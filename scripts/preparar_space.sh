@@ -27,7 +27,7 @@ cp -r "$raiz/src" "$destino/src"
 mkdir -p "$destino/web"
 cp -r "$raiz/web/app" "$destino/web/app"
 cp -r "$raiz/config" "$destino/config"
-cp "$raiz/pyproject.toml" "$raiz/Dockerfile" "$destino/"
+cp "$raiz/pyproject.toml" "$raiz/Dockerfile" "$raiz/LICENSE" "$raiz/NOTICE" "$destino/"
 cp "$raiz/README_SPACE.md" "$destino/README.md"
 find "$destino" -name __pycache__ -type d -prune -exec rm -rf {} +
 rm -rf "$destino"/src/*.egg-info

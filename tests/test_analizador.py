@@ -120,11 +120,29 @@ def test_voz_un_solo_detector_nunca_hay_desacuerdo(tmp_path):
         assert "no coinciden" not in _textos(r)
 
 
-def test_voz_larga_avisa_que_solo_se_analizan_4_segundos(tmp_path):
-    larga = Analizador(UMBRALES, _dets()).analizar(_wav(tmp_path / "l.wav", 10))
-    corta = Analizador(UMBRALES, _dets()).analizar(_wav(tmp_path / "c.wav", 3))
-    assert "primeros 4 segundos" in _textos(larga)
-    assert "primeros 4 segundos" not in _textos(corta)
+def test_voz_larga_avisa_que_solo_se_analizan_30_segundos(tmp_path):
+    larga = Analizador(UMBRALES, _dets()).analizar(_wav(tmp_path / "l.wav", 40))
+    corta = Analizador(UMBRALES, _dets()).analizar(_wav(tmp_path / "c.wav", 10))
+    assert "primeros 30 segundos" in _textos(larga)
+    assert "primeros 30 segundos" not in _textos(corta)
+
+
+def test_ventanas_cubren_solo_los_primeros_30_s():
+    from dflab.app.analizador import FS, VENTANA, ventanas
+    assert len(ventanas(np.zeros(FS * 3))) == 1                 # más corto que una ventana: entero
+    v = ventanas(np.zeros(FS * 10))
+    assert len(v) == 3 and all(len(w) == VENTANA for w in v)    # empiezan en 0, 2 y 4 s
+    v = ventanas(np.arange(FS * 60, dtype=np.float32))
+    assert len(v) == 13 and v[-1][-1] < FS * 30                 # nada después de 30 s
+
+
+def test_voz_promedia_las_probabilidades_de_las_ventanas(tmp_path):
+    class PorVentana:
+        def score(self, wavs):
+            ps = np.linspace(0.1, 0.9, len(wavs))               # media 0,5 → duda
+            return logit(ps), ps
+    r = Analizador(UMBRALES, {"tropa-voice-mini": PorVentana()}).analizar(_wav(tmp_path / "a.wav", 12))
+    assert r.veredicto == "duda"
 
 
 def test_imagen_real(tmp_path):

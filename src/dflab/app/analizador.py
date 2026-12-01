@@ -20,7 +20,9 @@ from dflab.app.textos import TITULO, Razon, consejo, razones
 FS = 16000
 MIN_SEGUNDOS = 2.0
 MIN_RMS = 1e-4
-VENTANA = 64600     # igual a dflab.detectors.WINDOW: solo se analiza la primera ventana
+VENTANA = 64600     # igual a dflab.detectors.WINDOW
+PASO = 32000        # 2 s entre ventanas
+MAX_SEGUNDOS = 30   # solo se analizan los primeros 30 s; p = media de las ventanas
 NOMBRES = {"voz": ("tropa-voice-mini",), "imagen": ("commfor384", "commfor_frontier")}
 
 
@@ -61,6 +63,19 @@ def _cargar_detectores(umbrales: dict) -> dict:
         if umbrales[pista]["low"] is not None or umbrales[pista]["high"] is not None:
             out.update(_cargar_pista(pista))
     return out
+
+
+def ventanas(x: np.ndarray) -> list[np.ndarray]:
+    """Ventanas de VENTANA muestras con paso de 2 s dentro de los primeros MAX_SEGUNDOS.
+
+    Un audio más corto que una ventana va entero (el detector lo repite hasta llenarla).
+    Medido en results/vv_largos_informe.md: la media mejora los reales con canal malo
+    frente a la primera ventana sola; diluye audios con solo un fragmento falso.
+    """
+    x = x[:MAX_SEGUNDOS * FS]
+    if len(x) <= VENTANA:
+        return [x]
+    return [x[i:i + VENTANA] for i in range(0, len(x) - VENTANA + 1, PASO)]
 
 
 class Analizador:
@@ -106,8 +121,8 @@ class Analizador:
         for nombre in NOMBRES[pista]:
             det = self.detectores[nombre]
             if pista == "voz":
-                puntaje = det.score([entrada])[0]
+                puntaje = det.score(ventanas(entrada))[0]
             else:
                 puntaje = det.logits([entrada])
-            ps.append(float(platt(puntaje, tuple(cfg["platt"][nombre]))[0]))
+            ps.append(float(np.mean(platt(puntaje, tuple(cfg["platt"][nombre])))))
         return ps[0], ps[-1]     # voz usa un solo detector: p1 = p2

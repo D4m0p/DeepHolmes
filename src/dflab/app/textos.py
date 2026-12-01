@@ -103,10 +103,10 @@ def razones(h: Hechos, veredicto: str, motivo: str | None) -> list[Razon]:
             "abierto y con audios de lectura, no con clonación de voz moderna ni con "
             "audios de redes. Las voces de generadores muy nuevos pueden pasar por reales.",
         ))
-        if h.duracion_s is not None and h.duracion_s > 4.1:
+        if h.duracion_s is not None and h.duracion_s > 30.1:
             out.append(Razon(
                 "info",
-                "Analizamos solo los primeros 4 segundos del audio. "
+                "Analizamos solo los primeros 30 segundos del audio. "
                 "Si lo importante viene después, recórtelo y súbalo de nuevo.",
             ))
         if h.comprimido_tipo_whatsapp:

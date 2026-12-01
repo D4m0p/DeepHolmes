@@ -1,0 +1,10 @@
+DeepHolmes
+Copyright 2026 D4m0p
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components keep their own licenses:
+- tropa-voice-mini (wasitaigeneratedcom/ai-voice-detector-small): Apache-2.0
+- CommunityForensics-384 (OwensLab/commfor-model-384): MIT
+- community-forensics-frontier-detector-2026-08 (Thermostatic): MIT
+- Visual template: Copyright (c) 2026 Kedhareswer Naidu, MIT
