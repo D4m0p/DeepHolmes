@@ -53,6 +53,13 @@ def test_wav_limpio(tmp_path):
     assert abs(len(x) - 32000) < 400
 
 
+def test_cargar_audio_llega_hasta_30_s(tmp_path):
+    # El analizador promedia ventanas de los primeros 30 s: el cargador no puede cortar antes.
+    ruta = _tono(tmp_path / "largo.wav", 40, 16000)
+    x = cargar_audio(ruta)
+    assert abs(len(x) - 30 * 16000) < 400
+
+
 def test_amr_8k(tmp_path):
     ruta = _tono(tmp_path / "a.amr", 2, 8000, "-c:a", "libopencore_amrnb")
     assert inspeccionar(ruta).comprimido_tipo_whatsapp is True

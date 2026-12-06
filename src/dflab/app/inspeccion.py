@@ -18,7 +18,7 @@ from dflab.channels import _ffmpeg_path
 
 MAX_PIXELES = 50_000_000
 TIEMPO_LIMITE_S = 30
-SEGUNDOS_MAX = 10  # se decodifican 10 s como tope; los detectores usan solo los primeros ~4 s
+SEGUNDOS_MAX = 30  # tope de decodificación; igual a analizador.MAX_SEGUNDOS (ventanas de los primeros 30 s)
 
 Image.MAX_IMAGE_PIXELS = MAX_PIXELES
 
