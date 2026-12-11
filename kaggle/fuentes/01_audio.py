@@ -27,6 +27,8 @@ GUARDAR_CLIPS = True      # zip FLAC con referencias, reales y clones en la sali
 # @COMUN entornos
 PY = crear_entornos({"evaluacion": "3.14", "f5": "3.10", "xtts": "3.10"})
 pesos_deepholmes(PY["evaluacion"])
+# El detector de voz se importa ya: si falta una dependencia, falla ahora y no tras generar los clones.
+sh([PY["evaluacion"], "-c", "import dflab.detectors_ssl, dflab.app.analizador"])
 SALIDA = Path("/kaggle/working/resultados_audio")
 SALIDA.mkdir(parents=True, exist_ok=True)
 os.environ.update(DH_TRABAJO=str(TRABAJO), DH_SALIDA=str(SALIDA), DH_REPO=str(REPO),
