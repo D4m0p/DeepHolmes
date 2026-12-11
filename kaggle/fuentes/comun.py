@@ -90,6 +90,19 @@ def pesos_deepholmes(py):
     """Pesos de los detectores desde los repositorios de sus autores, revisión fija (dflab.modelos_origen)."""
     sh([py, "-m", "dflab.modelos_origen", os.environ["DFLAB_MODELOS_DIR"]])
 
+def ffmpeg_completo(py):
+    """Pone primero en el PATH el ffmpeg estático: el de Kaggle no trae libopencore_amrnb (canal AMR)
+    y dflab usa el primer `ffmpeg` que encuentra. Falla ya si falta algún códec."""
+    ruta = subprocess.run([py, "-c", "import static_ffmpeg.run as r; "
+                           "print(r.get_or_fetch_platform_executables_else_raise()[0])"],
+                          check=True, capture_output=True, text=True).stdout.strip().splitlines()[-1]
+    os.environ["PATH"] = f"{Path(ruta).parent}:{os.environ['PATH']}"
+    codecs = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+    faltan = [c for c in ("libopencore_amrnb", "libopus", "libx264") if c not in codecs]
+    if faltan:
+        raise RuntimeError(f"a ffmpeg le faltan códecs: {faltan} ({shutil.which('ffmpeg')})")
+    print("ffmpeg:", shutil.which("ffmpeg"), "(amr, opus y x264 disponibles)", flush=True)
+
 # @@ gpu
 # %%writefile /tmp/dh/scripts/en_gpu.py
 """Pasa a la GPU los modelos de DeepHolmes sin tocar su código: envuelve la red para que reciba

@@ -32,6 +32,7 @@ NECESITA_TOKEN = True
 # @COMUN entornos
 PY = crear_entornos({"evaluacion": "3.14"})
 pesos_deepholmes(PY["evaluacion"])
+ffmpeg_completo(PY["evaluacion"])
 SALIDA = Path("/kaggle/working/resultados_video")
 SALIDA.mkdir(parents=True, exist_ok=True)
 import json as _json
