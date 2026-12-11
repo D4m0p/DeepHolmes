@@ -237,6 +237,31 @@ with open(MAN, "w", newline="") as f:
         print(f"xtts {i + 1}/{len(encargos)}: {len(y) / sr:.1f} s de audio en {time.time() - t0:.1f} s", flush=True)
 
 # %%
+# Copia a la salida lo generado (encargos, manifiestos y audios en FLAC) antes de evaluar.
+import shutil as _sh
+
+def guardar():
+    audio = TRABAJO / "audio"
+    for f in [audio / "encargos.csv", audio / "reales.csv", *sorted((audio / "clones").glob("manifest_*.csv"))]:
+        if f.exists():
+            _sh.copy(f, SALIDA / f.name)
+    if GUARDAR_CLIPS:
+        sh([PY["evaluacion"], "-c", f"""
+import zipfile, io, soundfile as sf
+from pathlib import Path
+T = Path('{TRABAJO}/audio')
+with zipfile.ZipFile('{SALIDA}/audios_flac.zip', 'w', zipfile.ZIP_STORED) as z:
+    for carpeta in ('refs', 'clones/f5', 'clones/xtts', 'eval'):
+        for f in sorted((T / carpeta).glob('*.wav')):
+            if carpeta == 'eval' and not f.name.startswith('real_'):
+                continue
+            x, sr = sf.read(f)
+            b = io.BytesIO(); sf.write(b, x, sr, format='FLAC')
+            z.writestr(f'{{carpeta}}/{{f.stem}}.flac', b.getvalue())
+print('zip listo')
+"""])
+
+# %%
 # Generación: F5 en cuda:0 y XTTS en cuda:1 en paralelo (con una sola GPU, una tras otra).
 def lanzar(py, script, dispositivo, log):
     return subprocess.Popen([py, f"{TRABAJO}/scripts/{script}", dispositivo],
@@ -256,8 +281,10 @@ for tanda in tandas:
     for t, p in procs:
         if p.returncode != 0:
             print(open(t[3]).read()[-4000:])
+            guardar()
             raise RuntimeError(f"falló {t[1]}")
 print(f"generación: {(time.time() - t0) / 60:.1f} min")
+guardar()
 
 # %%writefile /tmp/dh/scripts/evaluar_audio.py
 """Evaluación del detector de voz de DeepHolmes frente a los clones, sin reajuste.
@@ -433,7 +460,7 @@ def informe():
     r0 = a[(a.channel == "clean") & (a.label == 0)]
     md.append(f"- {GRUPOS['real_mls']}: media {r0.s.mean():.2f}, máximo {r0.s.max():.2f}")
     md += ["", "Referencia local (2026-12-10, CPU): F5 24/24 y XTTS 60/60 detectados en limpio, Opus 12k y AMR+5 %; "
-           "falsos positivos en reales 0 % / 0,6 % / 4,5 % (154 reales FLEURS+MLS); solo 4 hablantes en F5."]
+           "falsos positivos en reales 0 % / 0,6 % / 4,5 % (154 reales FLEURS+MLS); F5 con solo 24 clips de 20 hablantes."]
     txt = "\n".join(md) + "\n"
     (S / "audio_informe.md").write_text(txt)
     a.to_csv(S / "audio_por_archivo.csv", index=False)
@@ -445,31 +472,19 @@ if __name__ == "__main__":
 
 # %%
 t0 = time.time()
+FALLO = SALIDA / "EVALUACION_FALLO.txt"
+FALLO.unlink(missing_ok=True)
 for paso in ("construir", "puntuar", "informe"):
-    sh([PY["evaluacion"], f"{TRABAJO}/scripts/evaluar_audio.py", paso])
+    try:
+        sh([PY["evaluacion"], f"{TRABAJO}/scripts/evaluar_audio.py", paso])
+    except subprocess.CalledProcessError as e:   # no se relanza: la versión termina y conserva la salida
+        FALLO.write_text(f"Falló el paso «{paso}» (código {e.returncode}). El error está en el log del notebook.\n")
+        break
 print(f"evaluación: {(time.time() - t0) / 60:.1f} min")
 
 # %%
-# Salida: encargos, manifiestos y (opcional) los audios en FLAC.
-import shutil as _sh
-for f in ("encargos.csv", "reales.csv"):
-    _sh.copy(TRABAJO / "audio" / f, SALIDA / f)
-for m in ("f5", "xtts"):
-    _sh.copy(TRABAJO / "audio" / "clones" / f"manifest_{m}.csv", SALIDA / f"manifest_{m}.csv")
-if GUARDAR_CLIPS:
-    sh([PY["evaluacion"], "-c", f"""
-import zipfile, io, soundfile as sf
-from pathlib import Path
-T = Path('{TRABAJO}/audio')
-with zipfile.ZipFile('{SALIDA}/audios_flac.zip', 'w', zipfile.ZIP_STORED) as z:
-    for carpeta in ('refs', 'clones/f5', 'clones/xtts', 'eval'):
-        for f in sorted((T / carpeta).glob('*.wav')):
-            if carpeta == 'eval' and not f.name.startswith('real_'):
-                continue
-            x, sr = sf.read(f)
-            b = io.BytesIO(); sf.write(b, x, sr, format='FLAC')
-            z.writestr(f'{{carpeta}}/{{f.stem}}.flac', b.getvalue())
-print('zip listo')
-"""])
 sh(f"ls -la {SALIDA}")
-print(open(SALIDA / "audio_informe.md").read())
+if FALLO.exists():
+    print("*** LA EVALUACIÓN FALLÓ ***", FALLO.read_text(), "Los audios generados quedaron en la salida.")
+else:
+    print(open(SALIDA / "audio_informe.md").read())
