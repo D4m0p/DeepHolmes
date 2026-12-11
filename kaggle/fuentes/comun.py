@@ -59,6 +59,7 @@ os.environ["COQUI_TOS_AGREED"] = "1"
 os.environ["DFLAB_MODELOS_DIR"] = str(TRABAJO / "modelos")
 os.environ["PYTHONPATH"] = f"{REPO / 'src'}:{REPO / 'scripts'}:{TRABAJO / 'scripts'}"
 os.environ["PYTHONUNBUFFERED"] = "1"
+os.environ["MPLBACKEND"] = "Agg"   # el del kernel de Kaggle no existe en los entornos aislados (F5-TTS fallaba)
 
 def crear_entornos(pedidos):
     """pedidos: {nombre: versión de Python}. Se instalan en paralelo; devuelve {nombre: python}."""
