@@ -1,5 +1,7 @@
 # Clonación moderna (F5-TTS, XTTS-v2) frente a tropa-voice-mini, regla de la app, sin reajuste
 
+**Aviso:** los resultados de F5-TTS salen de solo 24 clips de 20 hablantes (1 o 2 por hablante); no son una tasa de acierto general hasta correr la prueba grande en Kaggle.
+
 Clones: clon_f5-tts-spanish 24, clon_xtts-v2 60; voces de referencia de hablantes de MLS español (test). Reales de comparación: 154 audios largos de results/vv_largos_scores.csv. Regla de la app: media de Platt sobre ventanas de 4 s con paso de 2 s en los primeros 30 s; «generado» si p >= 0,5. «primera» = regla anterior (solo los primeros 4 s), como referencia.
 
 | Canal | Grupo | Marcados «generado» (app) | Marcados «generado» (primera) | AUROC frente a reales (app) |
