@@ -1,0 +1,13 @@
+# F5-TTS (versiones de ~/deepfake-lab/external/f5-env al 2026-12-10), torch con CUDA 12.6.
+torch==2.8.0+cu126
+torchaudio==2.8.0+cu126
+f5-tts==1.2.0
+numpy==1.26.4
+transformers==5.20.2
+vocos==0.1.0
+huggingface_hub==1.33.0
+soundfile==0.14.0
+pandas==2.3.3
+safetensors==0.8.0
+accelerate==1.15.0
+cached_path==1.8.10
